@@ -89,7 +89,9 @@ jobs:
           if-no-files-found: error
   publish:
     needs: qualify
-    if: inputs.qualify_only != true
+    if: >-
+      always() && !cancelled() && needs.qualify.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || !inputs.qualify_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -120,6 +122,9 @@ jobs:
           fi
   finalize:
     needs: [qualify, publish]
+    if: >-
+      always() && !cancelled() &&
+      needs.qualify.result == 'success' && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
