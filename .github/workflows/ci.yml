@@ -24,11 +24,25 @@ jobs:
           bun-version: 1.4.5
       - run: bun ci --ignore-scripts
       - run: bun run verify
+        id: verify
       - name: Upload coverage to Codecov
         if: github.repository == 'mwillbanks/bun-revet-scanner' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           files: coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: true
+      - name: Upload test results to Codecov
+        if: >-
+          ${{ !cancelled() &&
+              github.repository == 'mwillbanks/bun-revet-scanner' &&
+              (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+              (steps.verify.outcome == 'success' || hashFiles('coverage/junit.xml') != '') }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          report_type: test_results
+          files: coverage/junit.xml
           disable_search: true
           fail_ci_if_error: true
