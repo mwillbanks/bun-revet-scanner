@@ -100,17 +100,19 @@ describe("OSV complete and incomplete knowledge", () => {
     ]);
     expect(result.findings[0]!.aliases).toEqual(["CVE-1"]);
   });
-  test("retains known advisory when enrichment fails", async () => {
+  test.each([
+    ["unavailable", new Error("offline")],
+    ["for another advisory", { id: "other", summary: "Wrong advisory" }],
+  ])("retains the known advisory when detail is %s", async (_label, detail) => {
     const result = await osv.scan(
       packages,
-      context([
-        { results: [{ vulns: [{ id: "GHSA-1" }] }] },
-        new Error("offline"),
-      ]),
+      context([{ results: [{ vulns: [{ id: "GHSA-1" }] }] }, detail]),
       signal,
     );
     expect(result.complete).toBe(false);
-    expect(result.findings[0]!.id).toBe("GHSA-1");
+    expect(result.findings).toMatchObject([
+      { id: "GHSA-1", description: "GHSA-1", severity: "unknown" },
+    ]);
   });
   test("deduplicates paginated IDs", async () => {
     const result = await osv.scan(
@@ -136,18 +138,21 @@ describe("OSV complete and incomplete knowledge", () => {
       (await osv.scan(packages, context([payload]), signal)).complete,
     ).toBe(false);
   });
-  test("detects repeated pagination and mismatched detail IDs", async () => {
+  test("rejects repeated pagination even with valid advisory details", async () => {
     const result = await osv.scan(
       packages,
       context([
         { results: [{ vulns: [{ id: "X" }], next_page_token: "same" }] },
-        { id: "other" },
+        { id: "X", summary: "Known advisory" },
         { results: [{ next_page_token: "same" }] },
+        { results: [{}] },
       ]),
       signal,
     );
     expect(result.complete).toBe(false);
-    expect(result.findings).toHaveLength(1);
+    expect(result.findings).toMatchObject([
+      { id: "X", description: "Known advisory" },
+    ]);
   });
 });
 describe("Socket decisions", () => {

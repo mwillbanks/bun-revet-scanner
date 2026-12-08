@@ -7,7 +7,10 @@ printWidth = 80
 [test]
 preload = ["./scripts/quiet-tests.ts"]
 coverage = true
-coverageReporter = ["text"]
+coverageReporter = ["text", "lcov"]
 coverageThreshold = { lines = 0.95, functions = 0.95 }
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["apps/docs/**", "scripts/**", "**/tests/**"]
+
+[test.reporter]
+junit = "coverage/junit.xml"
