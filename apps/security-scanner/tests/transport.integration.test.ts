@@ -1,33 +1,41 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import https from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createSecureFetch, installSocketGuards } from "../src/transport.ts";
 
 function certificate(): { key: string; cert: string } {
-  const process = Bun.spawnSync([
-    "openssl",
-    "req",
-    "-x509",
-    "-newkey",
-    "rsa:2048",
-    "-nodes",
-    "-keyout",
-    "/dev/stdout",
-    "-out",
-    "/dev/stdout",
-    "-subj",
-    "/CN=localhost",
-    "-addext",
-    "subjectAltName=DNS:localhost",
-    "-days",
-    "1",
-  ]);
-  if (process.exitCode !== 0)
-    throw new Error("TLS fixture certificate generation failed");
-  const parts = process.stdout
-    .toString()
-    .match(/-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----/g);
-  if (!parts || parts.length !== 2) throw new Error("Invalid TLS fixture");
-  return { key: parts[0]!, cert: parts[1]! };
+  const directory = mkdtempSync(join(tmpdir(), "revet-tls-"));
+  const key = join(directory, "key.pem");
+  const cert = join(directory, "cert.pem");
+  try {
+    const result = Bun.spawnSync([
+      "openssl",
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-keyout",
+      key,
+      "-out",
+      cert,
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=DNS:localhost",
+      "-days",
+      "1",
+    ]);
+    if (result.exitCode !== 0)
+      throw new Error(
+        `TLS fixture certificate generation failed: ${result.stderr.toString().trim()}`,
+      );
+    return { key: readFileSync(key, "utf8"), cert: readFileSync(cert, "utf8") };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 const pem = certificate();
 function server(version: number) {

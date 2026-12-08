@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          releases="$(gh release list --exclude-drafts --limit 1 --json tagName --jq length)"
+          releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq length)"
           printf 'bootstrapped=%s\n' "$releases" >> "$GITHUB_OUTPUT"
           candidate="release-please--branches--${GITHUB_REF_NAME}--components--bun-revet-scanner"
           open="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
