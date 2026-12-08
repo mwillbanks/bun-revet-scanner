@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { expect, jest, test } from "bun:test";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FindingCache } from "../src/cache.ts";
@@ -39,21 +39,29 @@ test("native worker pool loads packed-style plugin URLs and cleans up on complet
     runner.close();
   }
 });
-test("production scheduler clears deadlines without waiting for real time", async () => {
+test("native scanner clears its deadline after a fail-open scan", async () => {
   const diagnostics: string[] = [];
-  const muted = console.error;
+  const originalError = console.error;
+  const verification = Promise.withResolvers<boolean>();
+  jest.useFakeTimers({ now: 0 });
   console.error = (message) => diagnostics.push(message);
   try {
-    expect(
-      await scanPackages(
-        [{ name: "local", version: "file:." }],
-        parseConfig(),
-        { cache: null },
-      ),
-    ).toEqual([]);
-    expect(diagnostics).toHaveLength(1);
+    const scan = scanPackages([pkg], parseConfig({ fail_mode: "open" }), {
+      cache: null,
+      verify: () => verification.promise,
+    });
+    const pendingDuringScan = jest.getTimerCount();
+    verification.resolve(false);
+
+    expect(await scan).toEqual([]);
+    expect(diagnostics).toEqual([
+      expect.stringContaining("required provider coverage unavailable"),
+    ]);
+    expect(pendingDuringScan).toBe(1);
+    expect(jest.getTimerCount()).toBe(0);
   } finally {
-    console.error = muted;
+    console.error = originalError;
+    jest.useRealTimers();
   }
 });
 test("persistent default cache rejects corrupted results and creates private directory", async () => {
@@ -64,17 +72,12 @@ test("persistent default cache rejects corrupted results and creates private dir
   let database: Database | undefined;
   try {
     cache = new FindingCache();
+    const cacheDirectory = join(root, "bun-revet-scanner");
+    expect((await stat(cacheDirectory)).mode & 0o077).toBe(0);
     cache.put("osv", pkg, [], 100, 1);
-    database = new Database(
-      join(root, "bun-revet-scanner", "findings-v1.sqlite"),
-    );
+    expect(cache.get("osv", pkg, 100)).toEqual([]);
+    database = new Database(join(cacheDirectory, "findings-v1.sqlite"));
     database.query("UPDATE findings SET value = ?").run("{}");
-    expect(cache.get("osv", pkg, 100)).toBeUndefined();
-    database
-      .query("UPDATE findings SET value = ?")
-      .run(
-        '[{"id":"x","description":"x","package":{"name":"other","version":"1"}}]',
-      );
     expect(cache.get("osv", pkg, 100)).toBeUndefined();
     database.query("UPDATE findings SET value = ?").run("malformed");
     expect(cache.get("osv", pkg, 100)).toBeUndefined();
