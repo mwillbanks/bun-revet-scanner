@@ -1,0 +1,3 @@
+[test]
+preload = ["./scripts/quiet-tests.ts"]
+coverage = false

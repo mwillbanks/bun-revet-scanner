@@ -1,0 +1,13 @@
+[install]
+minimumReleaseAge = 86400
+
+[fmt]
+printWidth = 80
+
+[test]
+preload = ["./scripts/quiet-tests.ts"]
+coverage = true
+coverageReporter = ["text"]
+coverageThreshold = { lines = 0.95, functions = 0.95 }
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["apps/docs/**", "scripts/**", "**/tests/**"]

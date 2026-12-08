@@ -1,0 +1,37 @@
+{
+  "name": "@mwillbanks/bun-revet-scanner",
+  "version": "0.1.0",
+  "description": "Bun-native dependency screening during package installation",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "tanstack-intent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwillbanks/bun-revet-scanner.git",
+    "directory": "apps/security-scanner"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "bin": {
+    "bun-revet-scanner": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts"
+  },
+  "files": [
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@socketsecurity/bun-security-scanner": "1.1.3"
+  }
+}

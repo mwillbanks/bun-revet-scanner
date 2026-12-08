@@ -1,0 +1,141 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release tag to qualify and publish
+        type: string
+        required: true
+      qualify_only:
+        description: Test and archive the tagged release without submitting it to npm
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-please
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.release.outputs['apps/security-scanner--tag_name'] }}
+      created: ${{ steps.release.outputs['apps/security-scanner--release_created'] }}
+    steps:
+      - name: Preserve reviewed release candidate
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          releases="$(gh release list --exclude-drafts --limit 1 --json tagName --jq length)"
+          printf 'bootstrapped=%s\n' "$releases" >> "$GITHUB_OUTPUT"
+          candidate="release-please--branches--${GITHUB_REF_NAME}--components--bun-revet-scanner"
+          open="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base="$GITHUB_REF_NAME" \
+            -f head="$GITHUB_REPOSITORY_OWNER:$candidate" -F per_page=1 --jq 'length > 0')"
+          printf 'open=%s\n' "$open" >> "$GITHUB_OUTPUT"
+      - uses: googleapis/release-please-action@v5.0.0
+        if: steps.candidate.outputs.bootstrapped == '1'
+        id: release
+        with:
+          skip-github-pull-request: ${{ steps.candidate.outputs.open }}
+  qualify:
+    needs: release
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && needs.release.result == 'skipped') ||
+      (needs.release.result == 'success' && needs.release.outputs.created == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || needs.release.outputs.tag }}
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Validate tag syntax before checkout
+        id: check
+        run: |
+          [[ $RELEASE_TAG =~ ^bun-revet-scanner-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ format('refs/tags/{0}', steps.check.outputs.tag) }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Verify tag and render reviewed notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          gh release view "$RELEASE_TAG" --json tagName --jq .tagName | grep -Fx -- "$RELEASE_TAG"
+          bun scripts/release-notes.ts "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+      - run: bun ci --ignore-scripts
+      - run: bun run verify
+        env:
+          REVET_PACK_OUTPUT: ${{ runner.temp }}/bun-revet-scanner.tgz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qualified-release
+          path: |
+            ${{ runner.temp }}/bun-revet-scanner.tgz
+            ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+  publish:
+    needs: qualify
+    if: inputs.qualify_only != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: qualified-release
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26.13.1
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Publish the exact archive or verify the first publication
+        run: |
+          archive=./bun-revet-scanner.tgz
+          spec="$(tar -xOf "$archive" package/package.json | node -p \
+            'const p = JSON.parse(require("node:fs").readFileSync(0, "utf8")); p.name + "@" + p.version')"
+          if result="$(npm view "$spec" dist.integrity 2>&1)" && [ -n "$result" ]; then
+            expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+            test "$result" = "$expected"
+          elif [[ -z $result || $result == *E404* ]]; then
+            npm publish "$archive" --access public --provenance --ignore-scripts
+          else
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+  finalize:
+    needs: [qualify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: qualified-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.qualify.outputs.tag }}
+        run: |
+          if [ "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "$RELEASE_TAG" bun-revet-scanner.tgz --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft=false --notes-file release-notes.md
+          fi

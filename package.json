@@ -1,0 +1,27 @@
+{
+  "name": "bun-revet-scanner-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "format": "bun fmt --no-script .",
+    "format:check": "bun fmt --no-script --check .",
+    "typecheck": "bun check --no-script -p apps/security-scanner && bun check --no-script -p apps/docs && bun check --no-script -p .",
+    "lint": "oxlint --deny correctness apps scripts && bun scripts/check-unit-timing.ts",
+    "test:unit": "bun --config=./scripts/integration.bunfig.toml test --bail --path-ignore-patterns='**/*.integration.test.ts'",
+    "test:integration": "bun --config=./scripts/integration.bunfig.toml test --bail integration.test.ts",
+    "test:coverage": "bun test --bail",
+    "docs:build": "bun run --cwd apps/docs build",
+    "pack:check": "bun scripts/pack-check.ts",
+    "skills:check": "bun run intent maintainer validate apps/security-scanner/skills --check",
+    "verify": "bun run format:check && bun run typecheck && bun run lint && bun run skills:check && bun run test:coverage && bun run pack:check"
+  },
+  "devDependencies": {
+    "@tanstack/intent": "0.5.7",
+    "@types/bun": "1.4.5",
+    "oxlint": "1.97.0"
+  }
+}

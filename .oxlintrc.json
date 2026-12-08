@@ -1,0 +1,12 @@
+{
+  "jsPlugins": ["./scripts/unit-timing-rule.mjs"],
+  "overrides": [
+    {
+      "files": ["**/tests/**/*.{js,ts,mjs,mts}", "**/*.test.{js,ts,mjs,mts}"],
+      "excludeFiles": ["**/*.integration.test.*", "**/tests/integration/**"],
+      "rules": {
+        "revet-tests/no-real-time": "error"
+      }
+    }
+  ]
+}
