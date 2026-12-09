@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    if: github.repository == 'mwillbanks/bun-revet-scanner'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -23,6 +24,14 @@ jobs:
           bun-version: 1.4.5
       - run: bun ci --ignore-scripts
       - run: bun run verify
+      - name: Generate and verify flagged coverage
+        env:
+          AGENT: 1
+        run: |
+          bun --config=.github/codecov/reports.bunfig.toml test --bail --coverage-dir=coverage/scanner-unit --path-ignore-patterns='**/*.integration.test.ts' apps/security-scanner/tests
+          bun --config=.github/codecov/reports.bunfig.toml test --bail --coverage-dir=coverage/scanner-integration apps/security-scanner/tests/*.integration.test.ts
+          bun --config=.github/codecov/reports.bunfig.toml test --bail --coverage-dir=coverage/docs apps/docs/tests
+          bun scripts/verify-codecov-reports.ts
       - name: Save reports for Codecov
         id: reports
         if: >-
@@ -34,13 +43,15 @@ jobs:
         with:
           name: codecov-reports
           path: |
-            coverage/lcov.info
+            coverage/scanner-unit/lcov.info
+            coverage/scanner-integration/lcov.info
+            coverage/docs/lcov.info
             coverage/junit.xml
           if-no-files-found: error
           retention-days: 1
   codecov:
     needs: verify
-    if: ${{ !cancelled() && needs.verify.outputs.reports != '' }}
+    if: ${{ !cancelled() && github.repository == 'mwillbanks/bun-revet-scanner' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.reports != '' }}
     permissions:
       contents: read
       id-token: write
@@ -55,15 +66,6 @@ jobs:
         with:
           artifact-ids: ${{ needs.verify.outputs.reports }}
           path: ${{ runner.temp }}/codecov-reports
-      - name: Upload coverage to Codecov
-        if: needs.verify.result == 'success'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          use_oidc: true
-          override_commit: ${{ github.sha }}
-          files: ${{ runner.temp }}/codecov-reports/lcov.info
-          disable_search: true
-          fail_ci_if_error: true
       - name: Upload test results to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -72,4 +74,37 @@ jobs:
           report_type: test_results
           files: ${{ runner.temp }}/codecov-reports/junit.xml
           disable_search: true
+          fail_ci_if_error: true
+      - name: Upload scanner-unit coverage
+        if: needs.verify.result == 'success'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          override_commit: ${{ github.sha }}
+          flags: scanner-unit
+          files: ${{ runner.temp }}/codecov-reports/scanner-unit/lcov.info
+          disable_search: true
+          disable_file_fixes: true
+          fail_ci_if_error: true
+      - name: Upload scanner-integration coverage
+        if: needs.verify.result == 'success'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          override_commit: ${{ github.sha }}
+          flags: scanner-integration
+          files: ${{ runner.temp }}/codecov-reports/scanner-integration/lcov.info
+          disable_search: true
+          disable_file_fixes: true
+          fail_ci_if_error: true
+      - name: Upload docs coverage
+        if: needs.verify.result == 'success'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          override_commit: ${{ github.sha }}
+          flags: docs
+          files: ${{ runner.temp }}/codecov-reports/docs/lcov.info
+          disable_search: true
+          disable_file_fixes: true
           fail_ci_if_error: true

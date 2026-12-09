@@ -1,0 +1,6 @@
+[test]
+preload = ["./scripts/quiet-tests.ts"]
+coverage = true
+coverageReporter = ["lcov"]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["scripts/**", "**/tests/**"]
