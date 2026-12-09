@@ -55,22 +55,22 @@ jobs:
         with:
           artifact-ids: ${{ needs.verify.outputs.reports }}
           path: ${{ runner.temp }}/codecov-reports
-      - name: Upload coverage to Codecov
-        if: needs.verify.result == 'success'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          use_oidc: true
-          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
-          files: ${{ runner.temp }}/codecov-reports/lcov.info
-          use_legacy_upload_endpoint: true
-          disable_search: true
-          fail_ci_if_error: true
       - name: Upload test results to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
+          version: v11.3.2
           override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           report_type: test_results
           files: ${{ runner.temp }}/codecov-reports/junit.xml
           disable_search: true
           fail_ci_if_error: true
+      - name: Upload coverage to Codecov
+        if: needs.verify.result == 'success'
+        env:
+          COVERAGE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          COVERAGE_REPORT: ${{ runner.temp }}/codecov-reports/lcov.info
+        # Reuse the CLI and masked OIDC token from the Codecov action above.
+        run: >-
+          ./codecov upload-process --token "$CC_TOKEN" --git-service github
+          --sha "$COVERAGE_COMMIT" --file "$COVERAGE_REPORT" --disable-search --fail-on-error
