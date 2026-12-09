@@ -168,3 +168,88 @@ test("merge package, TOML and environment then resolve workspace roots", async (
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("per-kind secret/code scanning sections default to gitleaks and opengrep", () => {
+  const config = parseConfig();
+  expect(config.secret_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["gitleaks"],
+  ]);
+  expect(config.code_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["opengrep"],
+  ]);
+  expect(config.secret_scanning.adapters.gitleaks.enabled).toBe(true);
+  expect(config.code_scanning.adapters.opengrep.enabled).toBe(true);
+  expect(config.secret_scanning.adapters.custom).toEqual([]);
+  expect(config.code_scanning.adapters.custom).toEqual([]);
+});
+
+test("per-kind sections parse custom adapters as arrays of tables", () => {
+  const config = parseConfig({
+    secret_scanning: {
+      adapters: {
+        custom: [
+          {
+            name: "my-secret-adapter",
+            module: "./tools/secret-adapter.ts",
+            options: { mode: "strict" },
+          },
+        ],
+      },
+    },
+  });
+  expect(config.secret_scanning.adapters.custom).toHaveLength(1);
+  expect(config.secret_scanning.adapters.custom[0]?.name).toBe(
+    "my-secret-adapter",
+  );
+  expect(config.secret_scanning.adapters.custom[0]?.options).toEqual({
+    mode: "strict",
+  });
+});
+
+test("per-kind sections reject invalid stages, duplicates and unknown keys", () => {
+  expect(() =>
+    parseConfig({
+      secret_scanning: { policy: { tree: [{ id: "x", adapters: ["nope"] }] } },
+    }),
+  ).toThrow();
+  expect(() =>
+    parseConfig({
+      code_scanning: {
+        adapters: {
+          custom: [
+            { name: "a", module: "./a.ts" },
+            { name: "a", module: "./b.ts" },
+          ],
+        },
+      },
+    }),
+  ).toThrow();
+  expect(() =>
+    parseConfig({
+      secret_scanning: { adapters: { gitleaks: { other: true } } },
+    }),
+  ).toThrow();
+  expect(() => parseConfig({ secret_scanning: { unknown: true } })).toThrow();
+});
+
+test("per-kind sections resolve custom module paths against the project root", async () => {
+  const root = await mkdtemp(join(tmpdir(), "revet-kind-"));
+  try {
+    await Bun.write(
+      join(root, "revet-scanner.toml"),
+      [
+        "[secret_scanning]",
+        "policy = { mode = 'fallback-tree', tree = [{ id = 'primary', adapters = ['gitleaks'], require = 'all', on_failure = 'apply_fail_mode' }] }",
+        "[[secret_scanning.adapters.custom]]",
+        "name = 'my-adapter'",
+        "module = './tools/adapter.ts'",
+      ].join("\n"),
+    );
+    const config = await loadConfig(root);
+    expect(config.secret_scanning.adapters.custom[0]?.module).toBe(
+      join(root, "tools/adapter.ts"),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
