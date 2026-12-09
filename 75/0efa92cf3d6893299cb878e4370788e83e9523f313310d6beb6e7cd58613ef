@@ -1,0 +1,22 @@
+apps/security-scanner/src/code-adapters/gitleaks.ts
+  h_0d88d2d82561a7 1-57
+apps/security-scanner/src/code-adapters/index.ts
+  h_0d88d2d82561a7 1-30
+apps/security-scanner/src/code-adapters/opengrep.ts
+  h_0d88d2d82561a7 1-44
+apps/security-scanner/src/code-adapters/shared.ts
+  h_0d88d2d82561a7 1-127
+apps/security-scanner/tests/code-adapters.test.ts
+  h_0d88d2d82561a7 1-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "750efa92cf3d6893299cb878e4370788e83e9523f313310d6beb6e7cd58613ef",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
