@@ -62,6 +62,7 @@ jobs:
           use_oidc: true
           override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
           files: ${{ runner.temp }}/codecov-reports/lcov.info
+          use_legacy_upload_endpoint: true
           disable_search: true
           fail_ci_if_error: true
       - name: Upload test results to Codecov
