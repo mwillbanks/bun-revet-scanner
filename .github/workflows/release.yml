@@ -15,7 +15,7 @@ on:
 permissions: {}
 jobs:
   release:
-    if: github.event_name == 'push'
+    if: github.repository == 'mwillbanks/bun-revet-scanner' && github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency:
       group: release-please
@@ -46,7 +46,7 @@ jobs:
   qualify:
     needs: release
     if: >-
-      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      always() && !cancelled() && github.repository == 'mwillbanks/bun-revet-scanner' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && needs.release.result == 'skipped') ||
       (needs.release.result == 'success' && needs.release.outputs.created == 'true'))
     runs-on: ubuntu-latest

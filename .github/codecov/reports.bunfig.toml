@@ -1,0 +1,5 @@
+[test]
+coverage = true
+coverageReporter = ["lcov"]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["scripts/**", "**/tests/**"]

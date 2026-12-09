@@ -1,17 +1,57 @@
+codecov:
+  require_ci_to_pass: true
+  notify:
+    after_n_builds: 3
+    wait_for_ci: true
+
 coverage:
   status:
     project:
       default:
         informational: true
-        branches:
-          - main
-    patch: false
+    patch:
+      default:
+        informational: true
+        only_pulls: true
 
-comment: false
+github_checks:
+  annotations: false
+
+comment:
+  layout: "header, diff, flags, components, files"
+  behavior: default
+  require_base: true
+  require_head: true
+  require_changes: false
+  hide_project_coverage: false
+  require_bundle_changes: false
+
+flags:
+  scanner-unit:
+    paths: [apps/security-scanner/src/**]
+    carryforward: false
+  scanner-integration:
+    paths: [apps/security-scanner/src/**]
+    carryforward: false
+  docs:
+    paths: [apps/docs/src/**, apps/docs/scripts/**]
+    carryforward: false
 
 component_management:
   individual_components:
     - component_id: scanner
       name: Security Scanner
-      paths:
-        - apps/security-scanner/src/**
+      paths: [apps/security-scanner/src/**]
+    - component_id: scanner-core
+      name: Scanner Core
+      paths: ["^apps/security-scanner/src/(?!providers/).*"]
+    - component_id: scanner-providers
+      name: Scanner Providers
+      paths: [apps/security-scanner/src/providers/**]
+    - component_id: docs
+      name: Documentation
+      paths: [apps/docs/src/**, apps/docs/scripts/**]
+
+bundle_analysis:
+  status: informational
+  warning_threshold: "5%"

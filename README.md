@@ -6,7 +6,8 @@
 [![npm](https://img.shields.io/npm/v/%40mwillbanks%2Fbun-revet-scanner)](https://www.npmjs.com/package/@mwillbanks/bun-revet-scanner)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://mwillbanks.github.io/bun-revet-scanner/)
-[![Codecov](https://codecov.io/gh/mwillbanks/bun-revet-scanner/graph/badge.svg)](https://app.codecov.io/gh/mwillbanks/bun-revet-scanner)
+[![Project coverage](https://codecov.io/gh/mwillbanks/bun-revet-scanner/branch/main/graph/badge.svg)](https://app.codecov.io/gh/mwillbanks/bun-revet-scanner/tree/main)
+[![Documentation bundle size](https://codecov.io/gh/mwillbanks/bun-revet-scanner/branch/main/graph/bundle/docs-web/badge.svg)](https://app.codecov.io/gh/mwillbanks/bun-revet-scanner/bundles/main/docs-web)
 
 Screen public npm dependencies before Bun installs them. By default, Socket scans first.
 If Socket cannot provide full coverage, OSV and npm run in parallel. Either can satisfy
