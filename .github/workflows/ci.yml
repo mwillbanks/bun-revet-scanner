@@ -73,4 +73,5 @@ jobs:
         # Reuse the CLI and masked OIDC token from the Codecov action above.
         run: >-
           ./codecov upload-process --token "$CC_TOKEN" --git-service github
-          --sha "$COVERAGE_COMMIT" --file "$COVERAGE_REPORT" --disable-search --fail-on-error
+          --slug "$GITHUB_REPOSITORY" --sha "$COVERAGE_COMMIT"
+          --file "$COVERAGE_REPORT" --disable-search --fail-on-error
