@@ -1,0 +1,24 @@
+apps/security-scanner/src/code-adapter.ts
+  h_0d88d2d82561a7 1-56
+apps/security-scanner/src/sarif.ts
+  h_0d88d2d82561a7 1-59
+apps/security-scanner/tests/code-adapter.test.ts
+  h_0d88d2d82561a7 1-26
+apps/security-scanner/tests/sarif.test.ts
+  h_0d88d2d82561a7 1-92
+docs/superpowers/plans/2026-12-09-code-and-secret-scanning.md
+  h_0d88d2d82561a7 1-330
+docs/superpowers/specs/2026-12-09-code-and-secret-scanning-design.md
+  h_0d88d2d82561a7 1-255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a38e04aa1a5290d4840d0d56c93c03f252ab8d4dcc061fecda59fce94cc93ee7",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
