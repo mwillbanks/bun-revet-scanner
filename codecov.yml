@@ -1,0 +1,17 @@
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+        branches:
+          - main
+    patch: false
+
+comment: false
+
+component_management:
+  individual_components:
+    - component_id: scanner
+      name: Security Scanner
+      paths:
+        - apps/security-scanner/src/**
