@@ -1,0 +1,19 @@
+apps/security-scanner/src/config.ts
+  s_230e6668b804fb::t_60553f2be0a609 22-55,82-83,126-205,310-501,518-519,624-625,780,783-786
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1590df05bfe738ee6911fd990d090f277627c9db6b2fcb48cffd7ade96b8e7ae",
+  "prompts": {},
+  "sessions": {
+    "s_230e6668b804fb": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "e6935927-8c15-4b9d-a5c5-e681cb77f851",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
