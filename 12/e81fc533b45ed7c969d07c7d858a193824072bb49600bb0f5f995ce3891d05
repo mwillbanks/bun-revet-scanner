@@ -1,0 +1,40 @@
+apps/security-scanner/src/cli.ts
+  s_9a9e156e2e4a05::t_9dd0c3fbabdaa3 744,762,789-805,814-815,819-820,824-825
+apps/security-scanner/src/code-adapters/shared.ts
+  s_931dda73331516::t_d7b123003b089f 25,61-63
+apps/security-scanner/src/code-scan.ts
+  s_9a9e156e2e4a05::t_ecfc08f54ddb6e 121-127,146,150,325,328-329,336
+apps/security-scanner/tests/deps-scan.test.ts
+  s_9a9e156e2e4a05::t_19e2f68216cdb4 2
+.github/secret_scanning.yml
+  h_0d88d2d82561a7 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "12e81fc533b45ed7c969d07c7d858a193824072bb49600bb0f5f995ce3891d05",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  },
+  "sessions": {
+    "s_931dda73331516": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "76d6b17d-ad5f-4f1f-9902-e140e56d3a90",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_9a9e156e2e4a05": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "06530d69-2a86-4fbe-b258-127bdf9b256e",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
