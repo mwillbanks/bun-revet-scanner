@@ -1,0 +1,24 @@
+apps/security-scanner/src/binaries.ts
+  h_0d88d2d82561a7 332,376,503-507
+apps/security-scanner/src/cli.ts
+  h_0d88d2d82561a7 32,901,903,914,917
+apps/security-scanner/src/code-scan.ts
+  h_0d88d2d82561a7 40,55-60,281,297-310,321,328
+apps/security-scanner/src/config.ts
+  h_0d88d2d82561a7 322-347,443-448,606-608
+apps/security-scanner/tests/binaries.test.ts
+  h_0d88d2d82561a7 3,387-388,518-519
+apps/security-scanner/tests/code-scan.test.ts
+  h_0d88d2d82561a7 722-735,755,777
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6eb8d92f18ed61382a0cc860bfea994c083550dabf95f45a1ec7ad03aa0c2c5",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
