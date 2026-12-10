@@ -1,0 +1,14 @@
+.github/secret_scanning.yml
+  h_0d88d2d82561a7 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2d6ad93e4b82a95b687658752df4ff2657545b1df4545610e0ee9e62824225e",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
