@@ -1,0 +1,27 @@
+.github/workflows/release.yml
+  s_92577ae741f711::t_266e58c16cb4a0 78
+apps/docs/scripts/build.ts
+  s_92577ae741f711::t_6a7454ed82e30d 159
+apps/docs/src/pages.ts
+  s_92577ae741f711::t_4526819ceb89cc 68
+package.json
+  s_92577ae741f711::t_d357bab1a4bcf4 20
+scripts/release-notes.test.ts
+  s_92577ae741f711::t_327d9f2ec2ba9f 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f1eae2eff3fd6c999c356cf424c9b8ace19387b59835f9faff81c2012dc6c592",
+  "prompts": {},
+  "sessions": {
+    "s_92577ae741f711": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26187-6c75-7ba1-a6a5-287385f78269",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
