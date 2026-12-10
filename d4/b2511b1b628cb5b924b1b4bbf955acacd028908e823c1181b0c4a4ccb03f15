@@ -1,0 +1,24 @@
+.github/workflows/release-curate.yml
+  h_0d88d2d82561a7 1-60
+AGENTS.md
+  h_0d88d2d82561a7 24-26,37-43
+CONTRIBUTING.md
+  h_0d88d2d82561a7 28-34
+release-please-config.json
+  h_0d88d2d82561a7 7
+scripts/release-notes.test.ts
+  h_0d88d2d82561a7 2-7,41-78
+scripts/release-notes.ts
+  h_0d88d2d82561a7 146-152,197-262,267-268,272-274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4b2511b1b628cb5b924b1b4bbf955acacd028908e823c1181b0c4a4ccb03f15",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
