@@ -46,7 +46,11 @@ export interface CodeScanningConfig {
   };
 }
 export type KindScanningConfig = SecretScanningConfig | CodeScanningConfig;
-export const SECRET_SCAN_ADAPTERS = ["betterleaks", "kingfisher", "trufflehog"] as const;
+export const SECRET_SCAN_ADAPTERS = [
+  "betterleaks",
+  "kingfisher",
+  "trufflehog",
+] as const;
 export const CODE_SCAN_ADAPTERS = [
   "opengrep",
   "semgrep",
@@ -334,7 +338,9 @@ function parseKindScanning(
   kind: "secrets" | "code",
 ): KindScanningConfig {
   const defaults =
-    kind === "secrets" ? DEFAULT_CONFIG.secret_scanning : DEFAULT_CONFIG.code_scanning;
+    kind === "secrets"
+      ? DEFAULT_CONFIG.secret_scanning
+      : DEFAULT_CONFIG.code_scanning;
   const allowedAdapters =
     kind === "secrets" ? SECRET_SCAN_ADAPTERS : CODE_SCAN_ADAPTERS;
   const label = kind === "secrets" ? "secret_scanning" : "code_scanning";
@@ -375,14 +381,13 @@ function parseKindScanning(
   });
 
   const a = object(merged.adapters, `${label}.adapters`);
-  keys(
-    a,
-    [...allowedAdapters, "custom"],
-    `${label}.adapters`,
-  );
+  keys(a, [...allowedAdapters, "custom"], `${label}.adapters`);
   const adapters: Record<string, ProviderConfig> = {};
   for (const name of allowedAdapters) {
-    adapters[name] = kindProvider(a[name] ?? defaults.adapters[name as never], false);
+    adapters[name] = kindProvider(
+      a[name] ?? defaults.adapters[name as never],
+      false,
+    );
   }
   if (!Array.isArray(a.custom))
     throw new Error(`Invalid ${label}.adapters.custom`);
@@ -782,7 +787,9 @@ export async function loadConfig(
       custom.module = resolve(root, custom.module);
   };
   for (const custom of config.adapters.custom) resolveCustom(custom);
-  for (const custom of config.secret_scanning.adapters.custom) resolveCustom(custom);
-  for (const custom of config.code_scanning.adapters.custom) resolveCustom(custom);
+  for (const custom of config.secret_scanning.adapters.custom)
+    resolveCustom(custom);
+  for (const custom of config.code_scanning.adapters.custom)
+    resolveCustom(custom);
   return config;
 }

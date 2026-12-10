@@ -1,4 +1,11 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export type HookKind = "secrets" | "code";
@@ -53,7 +60,11 @@ function isRevetHook(content: string, kind: HookKind, mode: HookMode): boolean {
  * Writes .git/hooks/<mode> for the given kind and returns its path.
  * Refuses to overwrite a non-revet hook.
  */
-export function installHook(repoRoot: string, kind: HookKind, mode: HookMode): string {
+export function installHook(
+  repoRoot: string,
+  kind: HookKind,
+  mode: HookMode,
+): string {
   const path = join(hooksDir(repoRoot), hookFileName(mode));
   if (existsSync(path)) {
     const content = readFileSync(path, "utf8");
@@ -72,13 +83,15 @@ export function installHook(repoRoot: string, kind: HookKind, mode: HookMode): s
  * Removes the revet-managed hook for the given kind/mode.
  * Refuses to remove a non-revet hook.
  */
-export function uninstallHook(repoRoot: string, kind: HookKind, mode: HookMode): void {
+export function uninstallHook(
+  repoRoot: string,
+  kind: HookKind,
+  mode: HookMode,
+): void {
   const path = join(hooksDir(repoRoot), hookFileName(mode));
   if (!existsSync(path)) return;
   const content = readFileSync(path, "utf8");
   if (!isRevetHook(content, kind, mode))
-    throw new Error(
-      `Refusing to remove non-revet hook at ${path}.`,
-    );
+    throw new Error(`Refusing to remove non-revet hook at ${path}.`);
   rmSync(path);
 }

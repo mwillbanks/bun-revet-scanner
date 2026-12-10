@@ -14,7 +14,11 @@ import { ctxSpawn, parseSarif } from "./shared.ts";
  * only an error when SARIF cannot be parsed.
  */
 export const betterleaks: CodeScanAdapter = {
-  async scan(input: CodeScanInput, context: CodeScanContext, signal: AbortSignal): Promise<CodeScanResult> {
+  async scan(
+    input: CodeScanInput,
+    context: CodeScanContext,
+    signal: AbortSignal,
+  ): Promise<CodeScanResult> {
     const spawn = ctxSpawn(context, "betterleaks");
     const targets = input.files?.length ? input.files : [input.repoRoot];
     const argv = [
@@ -36,6 +40,10 @@ export const betterleaks: CodeScanAdapter = {
       );
     }
     const parsed = parseSarif(stdout, "betterleaks", "high");
-    return { findings: parsed.findings, sarif: parsed.sarif, complete: parsed.complete };
+    return {
+      findings: parsed.findings,
+      sarif: parsed.sarif,
+      complete: parsed.complete,
+    };
   },
 };

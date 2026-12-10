@@ -114,12 +114,16 @@ export async function scanCode(
   const enabled = enabledCodeAdapters(config, kind);
   const runners = await Promise.all(
     enabled.map(async (name) => {
-      const custom = kindConfig.adapters.custom.find((item) => item.name === name);
+      const custom = kindConfig.adapters.custom.find(
+        (item) => item.name === name,
+      );
       const adapter = await loadAdapter(name, kind, custom?.module);
       const provider =
         name === "custom"
           ? custom
-          : (kindConfig.adapters as Record<string, { timeout_ms: number }>)[name];
+          : (kindConfig.adapters as Record<string, { timeout_ms: number }>)[
+              name
+            ];
       const timeoutMs =
         (provider as { timeout_ms?: number } | undefined)?.timeout_ms ?? 10000;
       return { name, adapter, timeoutMs };
@@ -167,7 +171,9 @@ export async function scanCode(
       visited.add(stage.id);
       const results = await Promise.all(stage.adapters.map(runAndCollect));
       satisfied =
-        stage.require === "all" ? results.every(Boolean) : results.some(Boolean);
+        stage.require === "all"
+          ? results.every(Boolean)
+          : results.some(Boolean);
       if (satisfied || stage.on_failure === "apply_fail_mode") break;
       const nextId = stage.on_failure.slice("fallback_to:".length);
       stage = stages.find((item) => item.id === nextId);
@@ -253,7 +259,11 @@ export function formatOutput(
 // deps kind
 // ---------------------------------------------------------------------------
 
-import { scanPackages, type ResolvedInput, type ScanDependencies } from "./coordinator.ts";
+import {
+  scanPackages,
+  type ResolvedInput,
+  type ScanDependencies,
+} from "./coordinator.ts";
 import { findingsToSarifResult } from "./sarif.ts";
 
 export interface DepsScanOutput {
@@ -282,7 +292,9 @@ export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
   }
   const packages: ResolvedInput[] = [];
   for (const [name, spec] of Object.entries(lock.packages ?? {})) {
-    const first = Array.isArray(spec) ? String(spec[0] ?? "") : String(spec ?? "");
+    const first = Array.isArray(spec)
+      ? String(spec[0] ?? "")
+      : String(spec ?? "");
     const at = first.lastIndexOf("@");
     if (at < 0) continue;
     const version = first.slice(at + 1).trim();
@@ -323,9 +335,18 @@ export async function scanDeps(
       ...(advisory.url ? { url: advisory.url } : {}),
     };
   });
-  const sarif = findingsToSarifResult(findings, { name: "deps", version: "1.0.0" });
+  const sarif = findingsToSarifResult(findings, {
+    name: "deps",
+    version: "1.0.0",
+  });
   const fatal = new Set(config.policy.fatal_severities);
-  const failOnFindings = advisories.some((advisory) => advisory.level === "fatal");
-  const complete = !coverageFailure && !diagnostics.some((message) => message.includes("required provider coverage"));
+  const failOnFindings = advisories.some(
+    (advisory) => advisory.level === "fatal",
+  );
+  const complete =
+    !coverageFailure &&
+    !diagnostics.some((message) =>
+      message.includes("required provider coverage"),
+    );
   return { findings, sarif, complete, failOnFindings };
 }

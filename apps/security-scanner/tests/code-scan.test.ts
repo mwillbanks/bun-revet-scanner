@@ -9,7 +9,12 @@ import type { CodeScanResult } from "../src/code-adapter.ts";
 import type { ScannerConfig } from "../src/config.ts";
 
 const finding = (
-  overrides: Partial<{ ruleId: string; severity: "malware" | "critical" | "high" | "medium" | "low" | "unknown"; file: string; line: number }> = {},
+  overrides: Partial<{
+    ruleId: string;
+    severity: "malware" | "critical" | "high" | "medium" | "low" | "unknown";
+    file: string;
+    line: number;
+  }> = {},
 ) => ({
   tool: "betterleaks",
   ruleId: "generic-api-key",
@@ -44,8 +49,18 @@ function makeConfig(overrides: Record<string, unknown> = {}): ScannerConfig {
         ],
       },
       adapters: {
-        betterleaks: { enabled: true, timeout_ms: 1000, batch_size: 100, retries: 0 },
-        kingfisher: { enabled: true, timeout_ms: 1000, batch_size: 100, retries: 0 },
+        betterleaks: {
+          enabled: true,
+          timeout_ms: 1000,
+          batch_size: 100,
+          retries: 0,
+        },
+        kingfisher: {
+          enabled: true,
+          timeout_ms: 1000,
+          batch_size: 100,
+          retries: 0,
+        },
         trufflehog: { enabled: false },
       },
       ...overrides,
@@ -77,25 +92,30 @@ describe("scanCode", () => {
   test("fallback-tree: secondary runs when the primary stage fails", async () => {
     const calls: string[] = [];
     const config = makeConfig();
-    const result = await scanCode("secrets", {
-      repoRoot: "/repo",
-      signal: new AbortController().signal,
-    }, config, {
-      loadAdapter: async (name) => {
-        calls.push(name);
-        return {
-          scan: async () => {
-            if (name === "betterleaks")
-              return { findings: [], sarif: {}, complete: false };
-            return {
-              findings: [finding()],
-              sarif: {},
-              complete: true,
-            };
-          },
-        };
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
       },
-    });
+      config,
+      {
+        loadAdapter: async (name) => {
+          calls.push(name);
+          return {
+            scan: async () => {
+              if (name === "betterleaks")
+                return { findings: [], sarif: {}, complete: false };
+              return {
+                findings: [finding()],
+                sarif: {},
+                complete: true,
+              };
+            },
+          };
+        },
+      },
+    );
     expect(calls).toContain("betterleaks");
     expect(calls).toContain("kingfisher");
     expect(result.complete).toBe(true);
@@ -111,7 +131,12 @@ describe("scanCode", () => {
           fatal_severities: ["high"],
           warn_severities: ["medium"],
           tree: [
-            { id: "primary", adapters: ["betterleaks"], require: "all", on_failure: "apply_fail_mode" },
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
           ],
         },
         adapters: {
@@ -120,18 +145,23 @@ describe("scanCode", () => {
         },
       },
     });
-    const result = await scanCode("secrets", {
-      repoRoot: "/repo",
-      signal: new AbortController().signal,
-    }, config, {
-      loadAdapter: async (name) => ({
-        scan: async () => ({
-          findings: [],
-          sarif: {},
-          complete: name === "betterleaks",
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+      },
+      config,
+      {
+        loadAdapter: async (name) => ({
+          scan: async () => ({
+            findings: [],
+            sarif: {},
+            complete: name === "betterleaks",
+          }),
         }),
-      }),
-    });
+      },
+    );
     expect(result.complete).toBe(false);
   });
 
@@ -144,7 +174,12 @@ describe("scanCode", () => {
           fatal_severities: ["high"],
           warn_severities: ["medium"],
           tree: [
-            { id: "primary", adapters: ["betterleaks"], require: "all", on_failure: "apply_fail_mode" },
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
           ],
         },
         adapters: {
@@ -154,18 +189,23 @@ describe("scanCode", () => {
         },
       },
     });
-    const result = await scanCode("secrets", {
-      repoRoot: "/repo",
-      signal: new AbortController().signal,
-    }, config, {
-      loadAdapter: async (name) => ({
-        scan: async () => ({
-          findings: [],
-          sarif: {},
-          complete: name !== "trufflehog",
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+      },
+      config,
+      {
+        loadAdapter: async (name) => ({
+          scan: async () => ({
+            findings: [],
+            sarif: {},
+            complete: name !== "trufflehog",
+          }),
         }),
-      }),
-    });
+      },
+    );
     expect(result.complete).toBe(true);
   });
 
@@ -177,7 +217,12 @@ describe("scanCode", () => {
           fatal_severities: ["high"],
           warn_severities: ["medium"],
           tree: [
-            { id: "primary", adapters: ["betterleaks"], require: "all", on_failure: "apply_fail_mode" },
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
           ],
         },
         adapters: {
@@ -186,14 +231,19 @@ describe("scanCode", () => {
         },
       },
     });
-    const result = await scanCode("secrets", {
-      repoRoot: "/repo",
-      signal: new AbortController().signal,
-    }, config, {
-      loadAdapter: async () => ({
-        scan: async () => ({ findings: [], sarif: {}, complete: false }),
-      }),
-    });
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+      },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: async () => ({ findings: [], sarif: {}, complete: false }),
+        }),
+      },
+    );
     // all adapters fail => not satisfied
     expect(result.complete).toBe(false);
   });
@@ -205,23 +255,33 @@ describe("scanCode", () => {
           fatal_severities: ["critical"],
           warn_severities: ["medium"],
           tree: [
-            { id: "primary", adapters: ["betterleaks"], require: "all", on_failure: "apply_fail_mode" },
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
           ],
         },
       },
     });
-    const result = await scanCode("secrets", {
-      repoRoot: "/repo",
-      signal: new AbortController().signal,
-    }, config, {
-      loadAdapter: async () => ({
-        scan: async () => ({
-          findings: [finding({ severity: "medium" })],
-          sarif: {},
-          complete: true,
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+      },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: async () => ({
+            findings: [finding({ severity: "medium" })],
+            sarif: {},
+            complete: true,
+          }),
         }),
-      }),
-    });
+      },
+    );
     expect(result.complete).toBe(true);
     expect(result.failOnFindings).toBe(false);
   });
@@ -257,7 +317,12 @@ describe("formatOutput", () => {
   test("interactive context: SARIF goes to a path", () => {
     const out = formatOutput(
       baseResult,
-      { kind: "secrets", isAgent: false, isCI: false, interactive: true } as any,
+      {
+        kind: "secrets",
+        isAgent: false,
+        isCI: false,
+        interactive: true,
+      } as any,
       "sarif",
     );
     expect(out.sarifOutput).not.toBe("stdout");
@@ -268,7 +333,13 @@ describe("formatOutput", () => {
   test("explicit --output forces a path", () => {
     const out = formatOutput(
       baseResult,
-      { kind: "secrets", isAgent: false, isCI: false, interactive: true, output: "/tmp/out.sarif" } as any,
+      {
+        kind: "secrets",
+        isAgent: false,
+        isCI: false,
+        interactive: true,
+        output: "/tmp/out.sarif",
+      } as any,
       "sarif",
     );
     expect(out.sarifOutput).toBe("/tmp/out.sarif");
@@ -277,7 +348,12 @@ describe("formatOutput", () => {
   test("json format emits a summary line per finding", () => {
     const out = formatOutput(
       baseResult,
-      { kind: "secrets", isAgent: true, isCI: false, interactive: false } as any,
+      {
+        kind: "secrets",
+        isAgent: true,
+        isCI: false,
+        interactive: false,
+      } as any,
       "json",
     );
     expect(out.text).toContain("generic-api-key");
@@ -288,7 +364,12 @@ describe("formatOutput", () => {
   test("both format emits SARIF plus a JSON summary", () => {
     const out = formatOutput(
       baseResult,
-      { kind: "secrets", isAgent: true, isCI: false, interactive: false } as any,
+      {
+        kind: "secrets",
+        isAgent: true,
+        isCI: false,
+        interactive: false,
+      } as any,
       "both",
     );
     expect(out.sarifOutput).toBe("stdout");

@@ -24,6 +24,7 @@ mode, a reusable GitHub Action, and pre-commit/pre-push hooks.
 ## File Structure
 
 New files:
+
 - `apps/security-scanner/src/code-adapter.ts` — `CodeScanFinding`, `CodeScanInput`,
   `CodeScanResult`, `CodeScanContext`, `CodeScanAdapter`, severity normalization.
 - `apps/security-scanner/src/sarif.ts` — SARIF 2.1.0 document construction from findings.
@@ -37,6 +38,7 @@ New files:
 - `action.yml` — reusable GitHub Action (repo root).
 
 Modified:
+
 - `apps/security-scanner/src/config.ts` — per-kind config sections + parsing + validation.
 - `apps/security-scanner/src/cli.ts` — `scan` and `hook` subcommands.
 - `apps/security-scanner/src/index.ts` — export scan helpers.
@@ -56,28 +58,50 @@ Tests: `tests/sarif.test.ts`, `tests/code-adapter.test.ts`, `tests/config.test.t
 
 ```ts
 // src/code-adapter.ts
-export type CodeSeverity = "malware"|"critical"|"high"|"medium"|"low"|"unknown";
+export type CodeSeverity =
+  "malware" | "critical" | "high" | "medium" | "low" | "unknown";
 export interface CodeScanFinding {
-  tool: string; ruleId: string; severity?: CodeSeverity;
-  file: string; line?: number; column?: number; endLine?: number; endColumn?: number;
-  description: string; url?: string;
+  tool: string;
+  ruleId: string;
+  severity?: CodeSeverity;
+  file: string;
+  line?: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
+  description: string;
+  url?: string;
 }
 export interface CodeScanInput {
-  repoRoot: string; files?: string[]; signal: AbortSignal;
+  repoRoot: string;
+  files?: string[];
+  signal: AbortSignal;
 }
 export interface CodeScanResult {
-  findings: CodeScanFinding[]; sarif: unknown; complete: boolean;
+  findings: CodeScanFinding[];
+  sarif: unknown;
+  complete: boolean;
 }
 export interface CodeScanContext {
   options: Record<string, unknown>;
   // spawn: (argv, input) => Promise<{stdout, stderr, exitCode}> — injectable for tests
-  spawn?: (argv: string[], input: { cwd?: string; signal?: AbortSignal }) => Promise<{ stdout: string; stderr: string; exitCode: number }>;
+  spawn?: (
+    argv: string[],
+    input: { cwd?: string; signal?: AbortSignal },
+  ) => Promise<{ stdout: string; stderr: string; exitCode: number }>;
 }
 export interface CodeScanAdapter {
-  scan(input: CodeScanInput, context: CodeScanContext, signal: AbortSignal): Promise<CodeScanResult>;
+  scan(
+    input: CodeScanInput,
+    context: CodeScanContext,
+    signal: AbortSignal,
+  ): Promise<CodeScanResult>;
 }
 export function normalizeSeverity(value: unknown): CodeSeverity;
-export function findingsToSarifResult(findings: CodeScanFinding[], tool: { name: string; version: string }): unknown;
+export function findingsToSarifResult(
+  findings: CodeScanFinding[],
+  tool: { name: string; version: string },
+): unknown;
 ```
 
 **Tests (RED first):** `tests/sarif.test.ts` — `findingsToSarifResult` produces a valid SARIF 2.1.0
@@ -237,9 +261,20 @@ all-required, quorum, any); output formatting per context (agent/CI → stdout, 
 
 ```ts
 // src/hook.ts
-export function hookScript(kind: "secrets"|"code", mode: "pre-commit"|"pre-push"): string; // shell script content
-export function installHook(repoRoot: string, kind: "secrets"|"code", mode: "pre-commit"|"pre-push"): string; // writes .git/hooks/<mode>, returns path; refuses to overwrite a non-revet hook
-export function uninstallHook(repoRoot: string, kind: "secrets"|"code", mode: "pre-commit"|"pre-push"): void;
+export function hookScript(
+  kind: "secrets" | "code",
+  mode: "pre-commit" | "pre-push",
+): string; // shell script content
+export function installHook(
+  repoRoot: string,
+  kind: "secrets" | "code",
+  mode: "pre-commit" | "pre-push",
+): string; // writes .git/hooks/<mode>, returns path; refuses to overwrite a non-revet hook
+export function uninstallHook(
+  repoRoot: string,
+  kind: "secrets" | "code",
+  mode: "pre-commit" | "pre-push",
+): void;
 ```
 
 - `scan` subcommand in `src/cli.ts`: parse args (`--kind`, `--changed`, `--format`, `--output`,
@@ -265,7 +300,11 @@ script contains `bun-revet-scanner scan --kind <kind> --changed ...`.
 **Interfaces:**
 
 ```ts
-export async function scanDeps(input: { packages: ResolvedInput[] }, config: ScannerConfig, deps?: ScanDependencies): Promise<{ findings: Finding[]; sarif: unknown; complete: boolean }>;
+export async function scanDeps(
+  input: { packages: ResolvedInput[] },
+  config: ScannerConfig,
+  deps?: ScanDependencies,
+): Promise<{ findings: Finding[]; sarif: unknown; complete: boolean }>;
 ```
 
 - Runs `scanPackages` (the existing dependency scanner), converts `Finding[]` → `CodeScanFinding[]`
@@ -286,7 +325,7 @@ verify `Finding[]` → SARIF + JSON summary; coverage-failure case → `complete
 
 - `action.yml`: composite action — `actions/checkout@v4`, `oven-sh/setup-bun@v2`, `bun install`,
   `bun-revet-scanner scan --kind ${{ inputs.kind }} [--changed ${{ inputs.base }}] --format
-  ${{ inputs.format }} --output $GITHUB_WORKSPACE/revet-results.sarif [--no-fail-on-findings]`.
+${{ inputs.format }} --output $GITHUB_WORKSPACE/revet-results.sarif [--no-fail-on-findings]`.
   SARIF upload left to the consumer's workflow.
 - README/docs: new `scan`/`hook` sections, `[secret_scanning]`/`[code_scanning]` config docs,
   SARIF output docs, hook docs, action usage.

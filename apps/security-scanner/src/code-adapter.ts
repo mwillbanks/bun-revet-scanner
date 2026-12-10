@@ -1,10 +1,5 @@
 export type CodeSeverity =
-  | "malware"
-  | "critical"
-  | "high"
-  | "medium"
-  | "low"
-  | "unknown";
+  "malware" | "critical" | "high" | "medium" | "low" | "unknown";
 
 export interface CodeScanFinding {
   tool: string;
@@ -52,7 +47,8 @@ export interface CodeScanAdapter {
 }
 
 export function normalizeSeverity(value: unknown): CodeSeverity {
-  const normalized = typeof value === "string" ? value.toLowerCase() : "unknown";
+  const normalized =
+    typeof value === "string" ? value.toLowerCase() : "unknown";
   if (normalized === "blocker") return "malware";
   return ["malware", "critical", "high", "medium", "low"].includes(normalized)
     ? (normalized as CodeSeverity)

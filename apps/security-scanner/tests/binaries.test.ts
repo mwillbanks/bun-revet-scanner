@@ -3,11 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  binaryPath,
-  cacheDir,
-  downloadBinary,
-} from "../src/binaries.ts";
+import { binaryPath, cacheDir, downloadBinary } from "../src/binaries.ts";
 import { mkdir } from "node:fs/promises";
 
 const tmpRoots: string[] = [];
@@ -32,9 +28,9 @@ describe("cacheDir", () => {
     );
   });
   test("linux respects XDG_CACHE_HOME", () => {
-    expect(
-      cacheDir({ HOME: "/home/u", XDG_CACHE_HOME: "/xdg" }, "linux"),
-    ).toBe("/xdg/bun-revet-scanner");
+    expect(cacheDir({ HOME: "/home/u", XDG_CACHE_HOME: "/xdg" }, "linux")).toBe(
+      "/xdg/bun-revet-scanner",
+    );
   });
   test("macos default is ~/Library/Caches/bun-revet-scanner", () => {
     expect(cacheDir({ HOME: "/Users/u" }, "darwin")).toBe(
@@ -87,7 +83,9 @@ describe("downloadBinary", () => {
         await Bun.write(join(destDir, "betterleaks"), archive);
       },
     });
-    expect(path).toBe(join(cache, "bin", "betterleaks", "1.10.1", "betterleaks"));
+    expect(path).toBe(
+      join(cache, "bin", "betterleaks", "1.10.1", "betterleaks"),
+    );
     const info = await stat(path);
     expect(info.isFile()).toBe(true);
     const content = await readFile(path);

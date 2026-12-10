@@ -63,7 +63,10 @@ export function findingsToSarifResult(
 }
 
 export function buildMultiRunSarif(
-  runs: Array<{ tool: { name: string; version: string }; findings: CodeScanFinding[] }>,
+  runs: Array<{
+    tool: { name: string; version: string };
+    findings: CodeScanFinding[];
+  }>,
 ): Record<string, unknown> {
   return {
     version: "2.1.0",

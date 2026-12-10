@@ -13,7 +13,8 @@ function project(): string {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
 });
 
 const pkg = {
@@ -56,7 +57,7 @@ describe("scanDeps", () => {
   test("converts findings into CodeScanFindings and a SARIF document", async () => {
     const harness = {
       calls: [] as string[],
-      async runner(request: { provider: string; packages: typeof pkg[] }) {
+      async runner(request: { provider: string; packages: (typeof pkg)[] }) {
         harness.calls.push(request.provider);
         return {
           findings: [
@@ -74,20 +75,16 @@ describe("scanDeps", () => {
       },
     };
     const config = parseConfig({ fail_mode: "open" });
-    const result = await scanDeps(
-      { packages: [pkg] },
-      config,
-      {
-        runner: {
-          run: async (request: never) => {
-            const req = request as { provider: string; packages: typeof pkg[] };
-            return harness.runner(req);
-          },
-          close: () => {},
-        } as never,
-        verify: async () => true,
-      },
-    );
+    const result = await scanDeps({ packages: [pkg] }, config, {
+      runner: {
+        run: async (request: never) => {
+          const req = request as { provider: string; packages: (typeof pkg)[] };
+          return harness.runner(req);
+        },
+        close: () => {},
+      } as never,
+      verify: async () => true,
+    });
     expect(result.findings.length).toBeGreaterThan(0);
     expect(result.findings[0]).toMatchObject({
       tool: "deps",
@@ -101,17 +98,13 @@ describe("scanDeps", () => {
 
   test("coverage failure marks the scan incomplete", async () => {
     const config = parseConfig({ fail_mode: "closed" });
-    const result = await scanDeps(
-      { packages: [pkg] },
-      config,
-      {
-        runner: {
-          run: async () => ({ findings: [], complete: false }),
-          close: () => {},
-        } as never,
-        verify: async () => true,
-      },
-    );
+    const result = await scanDeps({ packages: [pkg] }, config, {
+      runner: {
+        run: async () => ({ findings: [], complete: false }),
+        close: () => {},
+      } as never,
+      verify: async () => true,
+    });
     expect(result.complete).toBe(false);
   });
 });

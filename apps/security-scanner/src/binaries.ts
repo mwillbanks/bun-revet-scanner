@@ -108,11 +108,9 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
   },
 };
 
-function platformArch(
-  platform: string,
-  arch: string,
-): string {
-  const p = platform === "darwin" ? "darwin" : platform === "win32" ? "win32" : "linux";
+function platformArch(platform: string, arch: string): string {
+  const p =
+    platform === "darwin" ? "darwin" : platform === "win32" ? "win32" : "linux";
   const a = arch === "arm64" || arch === "arm" ? "arm64" : "x64";
   return `${p}-${a}`;
 }
@@ -124,10 +122,25 @@ export function cacheDir(
   const xdg = env.XDG_CACHE_HOME?.trim();
   if (xdg) return joinFor(platform, xdg, "bun-revet-scanner");
   if (platform === "darwin")
-    return joinFor(platform, env.HOME ?? homedir(), "Library", "Caches", "bun-revet-scanner");
+    return joinFor(
+      platform,
+      env.HOME ?? homedir(),
+      "Library",
+      "Caches",
+      "bun-revet-scanner",
+    );
   if (platform === "win32")
-    return joinFor(platform, env.LOCALAPPDATA ?? env.HOME ?? ".", "bun-revet-scanner");
-  return joinFor(platform, env.HOME ?? homedir(), ".cache", "bun-revet-scanner");
+    return joinFor(
+      platform,
+      env.LOCALAPPDATA ?? env.HOME ?? ".",
+      "bun-revet-scanner",
+    );
+  return joinFor(
+    platform,
+    env.HOME ?? homedir(),
+    ".cache",
+    "bun-revet-scanner",
+  );
 }
 
 export function binaryPath(
@@ -160,10 +173,10 @@ async function defaultExtract(
   await Bun.write(join(tmp, "archive.bin"), archive);
   const tar = Bun.which("tar");
   if (!tar) throw new Error("tar is required to extract binaries");
-  const extract = Bun.spawn(
-    [tar, "-xf", join(tmp, "archive.bin"), "-C", tmp],
-    { stdout: "ignore", stderr: "ignore" },
-  );
+  const extract = Bun.spawn([tar, "-xf", join(tmp, "archive.bin"), "-C", tmp], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
   await extract.exited;
   if (extract.exitCode !== 0)
     throw new Error("Failed to extract binary archive");
@@ -209,10 +222,8 @@ export async function downloadBinary(
   const arch = options.arch ?? process.arch;
   const key = platformArch(platform, arch);
   const spec = PINNED_BINARIES[tool]?.[key];
-  if (!spec)
-    throw new Error(`No pinned spec for ${tool} on ${key}`);
-  const cache =
-    options.cacheDir ?? cacheDir(process.env, platform);
+  if (!spec) throw new Error(`No pinned spec for ${tool} on ${key}`);
+  const cache = options.cacheDir ?? cacheDir(process.env, platform);
   const dir = join(cache, "bin", tool, spec.version);
   const binaryName = platform === "win32" ? `${tool}.exe` : tool;
   const target = join(dir, binaryName);

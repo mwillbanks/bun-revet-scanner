@@ -4,17 +4,18 @@ import type {
   CodeScanInput,
   CodeScanResult,
 } from "../code-adapter.ts";
-import {
-  ctxSpawn,
-  parseSarif,
-} from "./shared.ts";
+import { ctxSpawn, parseSarif } from "./shared.ts";
 
 /**
  * opengrep adapter. Scans the repo root (or the given changed files, passed as
  * scan targets) and parses SARIF from stdout.
  */
 export const opengrep: CodeScanAdapter = {
-  async scan(input: CodeScanInput, context: CodeScanContext, signal: AbortSignal): Promise<CodeScanResult> {
+  async scan(
+    input: CodeScanInput,
+    context: CodeScanContext,
+    signal: AbortSignal,
+  ): Promise<CodeScanResult> {
     const spawn = ctxSpawn(context, "opengrep");
     const options = context.options ?? {};
     const argv = [
@@ -25,7 +26,8 @@ export const opengrep: CodeScanAdapter = {
       "--project-root",
       input.repoRoot,
     ];
-    const config = typeof options.config === "string" ? options.config : undefined;
+    const config =
+      typeof options.config === "string" ? options.config : undefined;
     if (config) argv.push("--config", config);
     const targets = input.files ?? [input.repoRoot];
     argv.push(...targets);
@@ -39,6 +41,10 @@ export const opengrep: CodeScanAdapter = {
       );
     }
     const parsed = parseSarif(stdout, "opengrep", "high");
-    return { findings: parsed.findings, sarif: parsed.sarif, complete: parsed.complete };
+    return {
+      findings: parsed.findings,
+      sarif: parsed.sarif,
+      complete: parsed.complete,
+    };
   },
 };

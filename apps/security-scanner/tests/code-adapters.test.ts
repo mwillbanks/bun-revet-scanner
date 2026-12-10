@@ -55,7 +55,11 @@ function ctx(spawn: CodeScanContext["spawn"]): CodeScanContext {
 describe("betterleaks adapter", () => {
   test("normalizes a SARIF result into a finding", async () => {
     const { spawn } = spawnWith(SARIF);
-    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
     expect(result.complete).toBe(true);
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]).toMatchObject({
@@ -73,7 +77,11 @@ describe("betterleaks adapter", () => {
 
   test("empty SARIF yields empty findings and complete", async () => {
     const { spawn } = spawnWith({ version: "2.1.0", runs: [{ results: [] }] });
-    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
     expect(result.findings).toEqual([]);
     expect(result.complete).toBe(true);
   });
@@ -102,14 +110,22 @@ describe("betterleaks adapter", () => {
 
   test("non-zero exit with valid SARIF still completes with findings", async () => {
     const { spawn } = spawnWith(SARIF, 1);
-    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
     expect(result.complete).toBe(true);
     expect(result.findings).toHaveLength(1);
   });
 
   test("unparseable SARIF marks the scan incomplete", async () => {
     const { spawn } = spawnWith("not-json", 0);
-    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
     expect(result.complete).toBe(false);
     expect(result.findings).toEqual([]);
   });

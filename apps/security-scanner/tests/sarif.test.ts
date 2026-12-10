@@ -38,16 +38,10 @@ describe("findingsToSarifResult", () => {
     expect(result.locations[0].physicalLocation.artifactLocation.uri).toBe(
       "src/foo.ts",
     );
-    expect(
-      result.locations[0].physicalLocation.region.startLine,
-    ).toBe(12);
-    expect(result.locations[0].physicalLocation.region.startColumn,).toBe(3);
-    expect(
-      result.locations[0].physicalLocation.region.endLine,
-    ).toBe(12);
-    expect(
-      result.locations[0].physicalLocation.region.endColumn,
-    ).toBe(40);
+    expect(result.locations[0].physicalLocation.region.startLine).toBe(12);
+    expect(result.locations[0].physicalLocation.region.startColumn).toBe(3);
+    expect(result.locations[0].physicalLocation.region.endLine).toBe(12);
+    expect(result.locations[0].physicalLocation.region.endColumn).toBe(40);
   });
 
   test("maps severities to SARIF levels", () => {
@@ -61,10 +55,10 @@ describe("findingsToSarifResult", () => {
       [undefined, "note"],
     ];
     for (const [severity, level] of cases) {
-      const sarif = findingsToSarifResult(
-        [finding({ severity })],
-        { name: "betterleaks", version: "8.24.3" },
-      ) as Record<string, any>;
+      const sarif = findingsToSarifResult([finding({ severity })], {
+        name: "betterleaks",
+        version: "8.24.3",
+      }) as Record<string, any>;
       expect(sarif.runs[0].results[0].level).toBe(level);
     }
   });
@@ -74,9 +68,7 @@ describe("findingsToSarifResult", () => {
       [finding({ url: "https://example.com/rule/1" })],
       { name: "betterleaks", version: "8.24.3" },
     ) as Record<string, any>;
-    expect(
-      sarif.runs[0].results[0].ruleId,
-    ).toBe("betterleaks:generic-api-key");
+    expect(sarif.runs[0].results[0].ruleId).toBe("betterleaks:generic-api-key");
     expect(sarif.runs[0].results[0].message.text).toBe(
       "Generic API key detected",
     );

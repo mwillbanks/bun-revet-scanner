@@ -71,7 +71,10 @@ describe("installHook", () => {
     const root = project();
     const hooksDir = gitDir(root);
     const path = join(hooksDir, "pre-commit");
-    writeFileSync(path, "#!/bin/sh\n# revet-hook: secrets pre-commit\necho old\n");
+    writeFileSync(
+      path,
+      "#!/bin/sh\n# revet-hook: secrets pre-commit\necho old\n",
+    );
     chmodSync(path, 0o755);
     expect(() => installHook(root, "secrets", "pre-commit")).not.toThrow();
     expect(readFileSync(path, "utf8")).toContain("bun-revet-scanner scan");

@@ -51,13 +51,13 @@ export function normalizeSarif(
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
 ): CodeScanFinding[] {
   const run = (payload as { runs?: unknown[] } | undefined)?.runs?.[0] as
-    | { results?: unknown[] }
-    | undefined;
+    { results?: unknown[] } | undefined;
   const results = Array.isArray(run?.results) ? run.results : [];
   return results.map((raw: any) => {
     const location = raw?.locations?.[0]?.physicalLocation;
     const region = location?.region;
-    const level = typeof raw?.level === "string" ? raw.level.toLowerCase() : undefined;
+    const level =
+      typeof raw?.level === "string" ? raw.level.toLowerCase() : undefined;
     const severity =
       (level ? LEVEL_TO_SEVERITY[level] : undefined) ??
       normalizeSeverity(raw?.properties?.severity) ??
@@ -67,11 +67,15 @@ export function normalizeSarif(
       ruleId: String(raw?.ruleId ?? "unknown"),
       severity: severity ?? defaultSeverity,
       file: String(location?.artifactLocation?.uri ?? ""),
-      ...(region?.startLine !== undefined ? { line: Number(region.startLine) } : {}),
+      ...(region?.startLine !== undefined
+        ? { line: Number(region.startLine) }
+        : {}),
       ...(region?.startColumn !== undefined
         ? { column: Number(region.startColumn) }
         : {}),
-      ...(region?.endLine !== undefined ? { endLine: Number(region.endLine) } : {}),
+      ...(region?.endLine !== undefined
+        ? { endLine: Number(region.endLine) }
+        : {}),
       ...(region?.endColumn !== undefined
         ? { endColumn: Number(region.endColumn) }
         : {}),

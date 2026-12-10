@@ -78,10 +78,10 @@ New adapter interface in `src/code-adapter.ts` (parallel to `src/adapter.ts`):
 
 ```ts
 export interface CodeScanFinding {
-  tool: string;            // e.g. "betterleaks"
-  ruleId: string;          // e.g. "betterleaks:generic-api-key"
-  severity?: "malware"|"critical"|"high"|"medium"|"low"|"unknown";
-  file: string;            // path relative to repo root
+  tool: string; // e.g. "betterleaks"
+  ruleId: string; // e.g. "betterleaks:generic-api-key"
+  severity?: "malware" | "critical" | "high" | "medium" | "low" | "unknown";
+  file: string; // path relative to repo root
   line?: number;
   column?: number;
   endLine?: number;
@@ -92,18 +92,22 @@ export interface CodeScanFinding {
 
 export interface CodeScanInput {
   repoRoot: string;
-  files?: string[];        // changed files, or whole repo when omitted
+  files?: string[]; // changed files, or whole repo when omitted
   signal: AbortSignal;
 }
 
 export interface CodeScanResult {
   findings: CodeScanFinding[];
-  sarif: unknown;          // raw SARIF 2.1.0 document, or normalized
-  complete: boolean;       // adapter coverage
+  sarif: unknown; // raw SARIF 2.1.0 document, or normalized
+  complete: boolean; // adapter coverage
 }
 
 export interface CodeScanAdapter {
-  scan(input: CodeScanInput, context: CodeScanContext, signal: AbortSignal): Promise<CodeScanResult>;
+  scan(
+    input: CodeScanInput,
+    context: CodeScanContext,
+    signal: AbortSignal,
+  ): Promise<CodeScanResult>;
 }
 ```
 
@@ -201,8 +205,10 @@ inputs:
   kind: { description: "deps, secrets, or code", required: true }
   base: { description: "base ref for changed-files scan", required: false }
   format: { description: "sarif or json or both", default: "sarif" }
-  download-binaries: { description: "download pinned binaries", default: "true" }
-  fail-on-findings: { description: "fail the step on findings", default: "true" }
+  download-binaries:
+    { description: "download pinned binaries", default: "true" }
+  fail-on-findings:
+    { description: "fail the step on findings", default: "true" }
 runs:
   using: "composite"
   steps:

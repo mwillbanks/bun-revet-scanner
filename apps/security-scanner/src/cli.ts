@@ -32,7 +32,13 @@ import {
   type CodeScanKind,
 } from "./code-scan.ts";
 import { downloadBinary, PINNED_BINARIES } from "./binaries.ts";
-import { hookScript, installHook, uninstallHook, type HookKind, type HookMode } from "./hook.ts";
+import {
+  hookScript,
+  installHook,
+  uninstallHook,
+  type HookKind,
+  type HookMode,
+} from "./hook.ts";
 import {
   configureIntent,
   hasIntentDependency,
@@ -627,7 +633,6 @@ export async function main(
   }
 }
 
-
 async function runScan(args: string[], root: string): Promise<number> {
   let values: Record<string, unknown>;
   try {
@@ -660,7 +665,11 @@ async function runScan(args: string[], root: string): Promise<number> {
     return 2;
   }
   const kind = kindArg as CodeScanKind | "deps";
-  if (!["sarif", "json", "both"].includes((values.format as string | undefined) ?? "both")) {
+  if (
+    !["sarif", "json", "both"].includes(
+      (values.format as string | undefined) ?? "both",
+    )
+  ) {
     console.error(scanUsage);
     return 2;
   }
@@ -670,7 +679,8 @@ async function runScan(args: string[], root: string): Promise<number> {
     console.error("--changed and --files are mutually exclusive");
     return 2;
   }
-  const format = ((values.format as string | undefined) ?? "both") as "sarif" | "json" | "both";
+  const format = ((values.format as string | undefined) ?? "both") as
+    "sarif" | "json" | "both";
   const config = await loadConfig(root, {});
 
   if (values["download-binaries"]) {
@@ -728,11 +738,15 @@ async function runScan(args: string[], root: string): Promise<number> {
       const packages = await loadPackages(root);
       result = await scanDeps({ packages }, config);
     } else {
-      result = await scanCode(kind as CodeScanKind, {
-        repoRoot: root,
-        files,
-        signal: new AbortController().signal,
-      }, config);
+      result = await scanCode(
+        kind as CodeScanKind,
+        {
+          repoRoot: root,
+          files,
+          signal: new AbortController().signal,
+        },
+        config,
+      );
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
@@ -741,7 +755,13 @@ async function runScan(args: string[], root: string): Promise<number> {
 
   const out = formatOutput(
     result,
-    { kind: kind as CodeScanKind, isAgent, isCI, interactive, output: values.output as string | undefined },
+    {
+      kind: kind as CodeScanKind,
+      isAgent,
+      isCI,
+      interactive,
+      output: values.output as string | undefined,
+    },
     format,
   );
   if (format !== "json") {
