@@ -42,6 +42,38 @@ bun install
 
 A full install sends Bun's complete installation set through its scanner hook. Targeted add and update commands can send only the changed dependency closure.
 
+## Scanning code and secrets
+
+The scanner also ships `scan` and `hook` subcommands for code and secret security scanning. Install with the package, then run:
+
+```sh
+bun run bun-revet-scanner scan --kind code
+bun run bun-revet-scanner scan --kind secrets --changed main
+```
+
+SARIF output defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`), otherwise to `.revet/sarif/<kind>-<timestamp>.sarif`. Use `--output <path>` to force a path and `--download-binaries` to fetch pinned binaries (betterleaks, opengrep). `--kind deps` scans the project lockfile for dependency advisories.
+
+Install a git hook for changed-files scans:
+
+```sh
+bun run bun-revet-scanner hook install --kind code --mode pre-commit
+bun run bun-revet-scanner hook install --kind secrets --mode pre-push
+```
+
+## GitHub Action
+
+A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, runs the scan, and writes SARIF to `revet-results.sarif`:
+
+```yaml
+uses: mwillbanks/bun-revet-scanner@v0
+with:
+  kind: code
+  base: main
+  format: sarif
+```
+
+Uploading the SARIF file to code scanning or artifact storage is left to your workflow.
+
 ## Bun safeguards
 
 Keep a minimum release age in `bunfig.toml`:

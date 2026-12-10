@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { renderPage, rewriteContent } from "../scripts/build.ts";
 import { normalizeBase, pagePath } from "../src/pages.ts";
 import { searchPages } from "../src/search.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 describe("native documentation", () => {
   test("accepts root and repository paths but rejects unsafe base values", () => {
@@ -64,5 +66,38 @@ describe("native documentation", () => {
     expect(home).toContain('src="/bun-revet-scanner/assets/hero.svg"');
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("<noscript>");
+  });
+});
+
+describe("scan documentation", () => {
+  test("README documents the scan subcommand and action", () => {
+    const readme = readFileSync(
+      join(__dirname, "../../security-scanner/README.md"),
+      "utf8",
+    );
+    expect(readme).toContain("scan");
+    expect(readme).toContain("[secret_scanning]");
+    expect(readme).toContain("[code_scanning]");
+    expect(readme).toContain("action.yml");
+  });
+
+  test("docs content documents the scan subcommand and action", () => {
+    const docsDir = join(__dirname, "../content");
+    const configuration = readFileSync(
+      join(docsDir, "configuration.md"),
+      "utf8",
+    );
+    const setup = readFileSync(join(docsDir, "setup.md"), "utf8");
+    expect(configuration).toContain("scan");
+    expect(configuration).toContain("[secret_scanning]");
+    expect(configuration).toContain("[code_scanning]");
+    expect(setup).toContain("scan");
+    expect(setup).toContain("action.yml");
+  });
+
+  test("action.yml exists at the repo root and is a composite action", () => {
+    const action = readFileSync(join(__dirname, "../../../action.yml"), "utf8");
+    expect(action).toContain("using: composite");
+    expect(action).toContain("scan");
   });
 });

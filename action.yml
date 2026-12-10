@@ -1,0 +1,53 @@
+name: "Bun Revet Scanner"
+description: "Run the Bun Revet Scanner against a repo and write SARIF for code, secret, or dependency scanning."
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  kind:
+    description: "Scan kind: secrets, code, or deps"
+    required: true
+    default: "code"
+  base:
+    description: "Git ref to diff against for changed-files mode (e.g. main). Omit for a full scan."
+    required: false
+    default: ""
+  format:
+    description: "Output format: sarif, json, or both"
+    required: false
+    default: "sarif"
+  fail-on-findings:
+    description: "Fail the workflow when fatal findings are found (true/false)"
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: "1.4.5"
+
+    - name: Install dependencies
+      run: bun install
+      shell: bash
+
+    - name: Run scan
+      run: |
+        args=(scan --kind "${{ inputs.kind }}" --format "${{ inputs.format }}" --output "$GITHUB_WORKSPACE/revet-results.sarif")
+        if [ -n "${{ inputs.base }}" ]; then
+          args+=(--changed "${{ inputs.base }}")
+        fi
+        if [ "${{ inputs.fail-on-findings }}" != "true" ]; then
+          args+=(--no-fail-on-findings)
+        fi
+        bun run bun-revet-scanner "${args[@]}"
+      shell: bash
+
+    # Uploading revet-results.sarif to code scanning or artifact storage is
+    # left to the consumer's workflow.
