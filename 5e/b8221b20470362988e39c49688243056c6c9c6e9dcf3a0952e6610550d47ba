@@ -1,0 +1,14 @@
+apps/security-scanner/tests/code-scan.integration.test.ts
+  h_0d88d2d82561a7 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5eb8221b20470362988e39c49688243056c6c9c6e9dcf3a0952e6610550d47ba",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
