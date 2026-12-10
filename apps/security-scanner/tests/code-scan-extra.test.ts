@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { downloadBinary } from "../src/binaries.ts";
 import { loadCodeAdapter } from "../src/code-adapters/index.ts";
-import { resolveBinary } from "../src/code-adapters/shared.ts";
 import {
   loadPackages,
   resolveChangedFiles,
@@ -61,11 +61,11 @@ describe("loadCodeAdapter", () => {
   });
 });
 
-describe("resolveBinary", () => {
-  test("throws a clear error when the tool is missing", () => {
-    expect(() => resolveBinary("definitely-not-a-real-tool-xyz")).toThrow(
-      /definitely-not-a-real-tool-xyz/,
-    );
+describe("missing tool binary (public download path)", () => {
+  test("throws a clear error when the tool has no pinned spec", async () => {
+    await expect(
+      downloadBinary("definitely-not-a-real-tool-xyz"),
+    ).rejects.toThrow(/definitely-not-a-real-tool-xyz/);
   });
 });
 

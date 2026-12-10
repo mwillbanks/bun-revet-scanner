@@ -14,25 +14,29 @@ export type HookMode = "pre-commit" | "pre-push";
 
 const REVEPTAG = "revet-hook";
 
-function hookFileName(mode: HookMode): string {
-  return mode;
-}
-
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
-function scannerInvoke(kind: HookKind, args: string): string[] {
-  // Git does not put the project's node_modules/.bin on PATH in hooks, so
-  // resolve the project-local launcher relative to the repo top-level and
-  // fall back to `bun run bun-revet-scanner` from the repo root.
-  const suffix = args === "" ? "" : ` ${args}`;
+/**
+ * Invocation of the scanner as a shell function taking extra scan
+ * arguments (`run_scanner --changed ...`): Git does not put the project's
+ * node_modules/.bin on PATH in hooks, so resolve the project-local
+ * launcher relative to the repo top-level and fall back to
+ * `bun run bun-revet-scanner` from the repo root. As the last command of
+ * a script the function's return status becomes the script's exit code,
+ * so pre-commit can use it directly instead of exec-ing.
+ */
+function scannerFunction(kind: HookKind): string[] {
   return [
-    'repo="$(git rev-parse --show-toplevel)"',
-    'bin="$repo/node_modules/.bin/bun-revet-scanner"',
-    'if [ -x "$bin" ]; then',
-    `  exec "$bin" scan --kind ${kind}${suffix}`,
-    "fi",
-    'cd "$repo" || exit 1',
-    `exec bun run bun-revet-scanner scan --kind ${kind}${suffix}`,
+    "run_scanner() {",
+    '  repo="$(git rev-parse --show-toplevel)"',
+    '  bin="$repo/node_modules/.bin/bun-revet-scanner"',
+    '  if [ -x "$bin" ]; then',
+    `    "$bin" scan --kind ${kind} "$@"`,
+    "    return $?",
+    "  fi",
+    '  (cd "$repo" || exit 1',
+    `   bun run bun-revet-scanner scan --kind ${kind} "$@")`,
+    "}",
   ];
 }
 
@@ -47,7 +51,8 @@ export function hookScript(kind: HookKind, mode: HookMode): string {
     return [
       "#!/bin/sh",
       `# ${tag}`,
-      ...scannerInvoke(kind, "--staged"),
+      ...scannerFunction(kind),
+      "run_scanner --staged",
       "",
     ].join("\n");
   }
@@ -55,24 +60,45 @@ export function hookScript(kind: HookKind, mode: HookMode): string {
     "#!/bin/sh",
     `# ${tag}`,
     "# Pre-push stdin lines: <localref> <localsha> <remoteref> <remotesha>.",
-    "# Prefer the remote sha being pushed (new commits only); fall back to",
-    "# the branch upstream, then to a full scan.",
-    'base=""',
-    `while read -r localref localsha remoteref remotesha; do`,
+    "# Scan every pushed ref (fail fast on the first failing scan): pass the",
+    "# pushed local SHA as the diff head so non-checked-out branches/tags",
+    "# scan the object being pushed, not HEAD. Prefer the remote SHA being",
+    "# updated (new commits only); fall back to the merge-base of the",
+    "# pushed SHA with the remote ref (when it exists locally and differs",
+    "# from the pushed ref) or with the pushed branch's upstream (then",
+    "# HEAD's upstream), then to a full scan for that ref.",
+    ...scannerFunction(kind),
+    "while read -r localref localsha remoteref remotesha; do",
     '  [ -z "$localsha" ] && continue',
     `  [ "$localsha" = "${ZERO_SHA}" ] && continue`,
+    '  base=""',
     `  if [ -n "$remotesha" ] && [ "$remotesha" != "${ZERO_SHA}" ]; then`,
     '    base="$remotesha"',
-    "    break",
+    "  fi",
+    '  if [ -z "$base" ]; then',
+    '    if [ "$remoteref" != "$localref" ] && git rev-parse --verify --quiet "$remoteref^{commit}" >/dev/null 2>&1; then',
+    '      base="$(git merge-base "$localsha" "$remoteref" 2>/dev/null)"',
+    "    fi",
+    '    if [ -z "$base" ]; then',
+    '      upstream_ref=""',
+    '      local_branch="${localref#refs/heads/}"',
+    '      if [ "$local_branch" != "$localref" ]; then',
+    '        upstream_ref="$(git rev-parse --abbrev-ref "${local_branch}@{upstream}" 2>/dev/null)"',
+    "      fi",
+    '      if [ -z "$upstream_ref" ]; then',
+    "        upstream_ref=\"$(git rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)\"",
+    "      fi",
+    '      if [ -n "$upstream_ref" ]; then',
+    '        base="$(git merge-base "$localsha" "$upstream_ref" 2>/dev/null)"',
+    "      fi",
+    "    fi",
+    "  fi",
+    '  if [ -z "$base" ]; then',
+    "    run_scanner </dev/null || exit 1",
+    "  else",
+    '    run_scanner --changed "$base" --changed-head "$localsha" </dev/null || exit 1',
     "  fi",
     "done",
-    'if [ -z "$base" ]; then',
-    '  base="$(git merge-base HEAD @{upstream} 2>/dev/null)"',
-    "fi",
-    'if [ -z "$base" ]; then',
-    ...scannerInvoke(kind, "").map((line) => `  ${line}`),
-    "fi",
-    ...scannerInvoke(kind, '--changed "$base"'),
     "",
   ].join("\n");
 }
@@ -113,7 +139,7 @@ export function installHook(
   mode: HookMode,
 ): string {
   const hooksDir = resolveHooksDir(repoRoot);
-  const path = join(hooksDir, hookFileName(mode));
+  const path = join(hooksDir, mode);
   if (existsSync(path)) {
     const content = readFileSync(path, "utf8");
     if (!isRevetHook(content, kind, mode))
@@ -139,12 +165,10 @@ export function uninstallHook(
   mode: HookMode,
 ): void {
   const hooksDir = resolveHooksDir(repoRoot);
-  const path = join(hooksDir, hookFileName(mode));
+  const path = join(hooksDir, mode);
   if (!existsSync(path)) return;
   const content = readFileSync(path, "utf8");
   if (!isRevetHook(content, kind, mode))
     throw new Error(`Refusing to remove a non-revet hook at ${path}.`);
   rmSync(path);
 }
-
-export { resolveHooksDir };

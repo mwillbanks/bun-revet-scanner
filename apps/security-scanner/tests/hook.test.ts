@@ -1,71 +1,71 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { hookScript, installHook, uninstallHook } from "../src/hook.ts";
+import { describe, expect, test } from "bun:test";
+import { hookScript } from "../src/hook.ts";
 
-const roots: string[] = [];
-
-function git(root: string, ...args: string[]): void {
-  execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
-}
-
-function project(): string {
-  const root = mkdtempSync(join(tmpdir(), "revet-hook-"));
-  roots.push(root);
-  git(root, "init", "-q");
-  return root;
-}
-
-function plainProject(): string {
-  const root = mkdtempSync(join(tmpdir(), "revet-hook-plain-"));
-  roots.push(root);
-  return root;
-}
-
-afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
-});
-
-function gitDir(root: string): string {
-  const dir = join(root, ".git", "hooks");
-  mkdirSync(dir, { recursive: true });
-  return dir;
-}
+// Unit suite: pure script-generation assertions only. Cases that spawn real
+// git (install/uninstall against a repository, executing the generated
+// hook) live in cli-scan.integration.test.ts.
 
 const ZERO_SHA = "0000000000000000000000000000000000000000";
 
 describe("hookScript", () => {
   test("pre-commit script scans staged content via the project-local launcher", () => {
     const script = hookScript("secrets", "pre-commit");
-    expect(script).toContain("--staged");
+    // Pre-commit reuses the shared run_scanner function form; as the last
+    // line its return status becomes the script's exit code.
+    expect(script).toContain("run_scanner() {");
+    expect(script.trimEnd().endsWith("run_scanner --staged")).toBe(true);
     expect(script).toContain("bun run bun-revet-scanner scan --kind secrets");
     expect(script).toContain('bin="$repo/node_modules/.bin/bun-revet-scanner"');
-    expect(script).not.toContain("exec bun-revet-scanner");
+    expect(script).not.toContain("exec");
     expect(script).not.toContain("--files");
   });
 
-  test("pre-push script derives its base from stdin push refs", () => {
+  test("pre-push script scans every ref, passing each pushed local SHA as the diff head", () => {
     const script = hookScript("code", "pre-push");
     expect(script).toContain("bun run bun-revet-scanner scan --kind code");
     expect(script).toContain("--changed");
+    expect(script).toContain('--changed-head "$localsha"');
     expect(script).toContain("read -r localref localsha remoteref remotesha");
     expect(script).toContain(ZERO_SHA);
     expect(script).toContain('base="$remotesha"');
-    // Falls back to upstream, then to a full scan.
-    expect(script).toContain("@{upstream}");
-    expect(script).toContain("bun-revet-scanner scan --kind code\n");
+    // Falls back to a locally existing remote ref, then the pushed
+    // branch's upstream (refs/heads/ stripped: "<full-ref>@{upstream}"
+    // does not resolve), then HEAD's upstream, then a full scan.
+    expect(script).toContain('git merge-base "$localsha" "$remoteref"');
+    expect(script).toContain(
+      'git rev-parse --verify --quiet "$remoteref^{commit}"',
+    );
+    expect(script).toContain('local_branch="${localref#refs/heads/}"');
+    expect(script).toContain('"${local_branch}@{upstream}"');
+    expect(script).toContain('git merge-base "$localsha" "$upstream_ref"');
+    expect(script).toContain("'@{upstream}'");
+    expect(script).toContain("run_scanner </dev/null || exit 1");
+    expect(script).toContain("run_scanner --changed");
+  });
+
+  test("pre-push script does not stop after the first pushed ref", () => {
+    const script = hookScript("secrets", "pre-push");
+    // No early exit from the loop body: every stdin line is processed and
+    // the scanner runs per ref (fail-fast via `|| exit 1`).
+    expect(script).not.toContain("break");
+    expect(
+      script.match(/while read -r localref localsha remoteref remotesha; do/),
+    ).not.toBeNull();
+    expect(
+      script.match(
+        /run_scanner --changed "\$base" --changed-head "\$localsha" <\/dev\/null \|\| exit 1/,
+      ),
+    ).not.toBeNull();
+    const lines = script.split("\n");
+    const loopStart = lines.findIndex((line) =>
+      line.startsWith("while read -r localref"),
+    );
+    const loopEnd = lines.indexOf("done", loopStart);
+    expect(loopStart).toBeGreaterThan(-1);
+    expect(loopEnd).toBeGreaterThan(loopStart);
+    const loopBody = lines.slice(loopStart, loopEnd).join("\n");
+    expect(loopBody).toContain("continue");
+    expect(loopBody).not.toContain("break");
   });
 
   test("generated scripts are POSIX sh with the exact revet header line", () => {
@@ -74,91 +74,5 @@ describe("hookScript", () => {
       expect(script.startsWith("#!/bin/sh\n")).toBe(true);
       expect(script.split("\n")[1]).toBe(`# revet-hook: secrets ${mode}`);
     }
-  });
-});
-
-describe("installHook", () => {
-  test("writes an executable hook and returns its path", () => {
-    const root = project();
-    const hooksDir = gitDir(root);
-    const path = installHook(root, "secrets", "pre-commit");
-    expect(path).toBe(join(hooksDir, "pre-commit"));
-    expect(existsSync(path)).toBe(true);
-    const content = readFileSync(path, "utf8");
-    expect(content).toContain("bun-revet-scanner scan --kind secrets");
-    expect((statSync(path).mode & 0o111) !== 0).toBe(true);
-  });
-
-  test("refuses to overwrite a non-revet hook", () => {
-    const root = project();
-    const hooksDir = gitDir(root);
-    const path = join(hooksDir, "pre-commit");
-    writeFileSync(path, "#!/bin/sh\necho mine\n");
-    chmodSync(path, 0o755);
-    expect(() => installHook(root, "secrets", "pre-commit")).toThrow(/refus/i);
-    expect(readFileSync(path, "utf8")).toContain("mine");
-  });
-
-  test("refuses a hook that merely mentions the tag (anchored header)", () => {
-    const root = project();
-    const path = join(gitDir(root), "pre-commit");
-    writeFileSync(path, "#!/bin/sh\necho '# revet-hook: secrets pre-commit'\n");
-    chmodSync(path, 0o755);
-    expect(() => installHook(root, "secrets", "pre-commit")).toThrow(/refus/i);
-    expect(readFileSync(path, "utf8")).toContain("echo");
-  });
-
-  test("overwrites an existing revet-managed hook", () => {
-    const root = project();
-    const hooksDir = gitDir(root);
-    const path = join(hooksDir, "pre-commit");
-    writeFileSync(
-      path,
-      "#!/bin/sh\n# revet-hook: secrets pre-commit\necho old\n",
-    );
-    chmodSync(path, 0o755);
-    expect(() => installHook(root, "secrets", "pre-commit")).not.toThrow();
-    expect(readFileSync(path, "utf8")).toContain("bun-revet-scanner scan");
-  });
-
-  test("errors in a non-git directory before creating anything", () => {
-    const root = plainProject();
-    expect(() => installHook(root, "secrets", "pre-commit")).toThrow(/git/i);
-    expect(existsSync(join(root, ".git"))).toBe(false);
-  });
-
-  test("honors core.hooksPath via git rev-parse", () => {
-    const root = project();
-    const custom = join(root, "custom-hooks");
-    git(root, "config", "core.hooksPath", custom);
-    const path = installHook(root, "code", "pre-push");
-    expect(path).toBe(join(custom, "pre-push"));
-    expect(existsSync(path)).toBe(true);
-    uninstallHook(root, "code", "pre-push");
-    expect(existsSync(path)).toBe(false);
-  });
-});
-
-describe("uninstallHook", () => {
-  test("removes the revet-managed hook", () => {
-    const root = project();
-    const path = installHook(root, "code", "pre-push");
-    expect(existsSync(path)).toBe(true);
-    uninstallHook(root, "code", "pre-push");
-    expect(existsSync(path)).toBe(false);
-  });
-
-  test("refuses to remove a non-revet hook", () => {
-    const root = project();
-    const path = join(gitDir(root), "pre-push");
-    writeFileSync(path, "#!/bin/sh\necho mine\n");
-    expect(() => uninstallHook(root, "code", "pre-push")).toThrow(/refus/i);
-    expect(existsSync(path)).toBe(true);
-  });
-
-  test("errors in a non-git directory before creating anything", () => {
-    const root = plainProject();
-    expect(() => uninstallHook(root, "secrets", "pre-commit")).toThrow(/git/i);
-    expect(existsSync(join(root, ".git"))).toBe(false);
   });
 });

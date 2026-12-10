@@ -70,6 +70,18 @@ describe("loadPackages", () => {
     const root = project();
     await expect(loadPackages(root)).rejects.toThrow(/lockfile/i);
   });
+
+  test("rejects a lockfile with an unterminated block comment", async () => {
+    const root = project();
+    writeFileSync(join(root, "bun.lock"), `{"packages": {} /*`);
+    await expect(loadPackages(root)).rejects.toThrow(/not valid JSON/i);
+  });
+
+  test("rejects a lockfile with an unterminated string", async () => {
+    const root = project();
+    writeFileSync(join(root, "bun.lock"), `{"packages": {"x": "abc}}`);
+    await expect(loadPackages(root)).rejects.toThrow(/unterminated/i);
+  });
 });
 
 describe("scanDeps", () => {

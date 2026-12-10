@@ -120,6 +120,6 @@ The pre-commit hook scans staged files; the pre-push hook reads the push target 
 
 ## GitHub Action
 
-The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve it, downloads the pinned binaries by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes SARIF to `revet-results.sarif`. Uploading the SARIF file is left to your workflow.
+The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve it, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`. Uploading the SARIF file (the `sarif`/`both` formats) is left to your workflow.
 
 See [policy](policy.md), [telemetry](telemetry.md), and [plugins](plugins.md) for the relevant settings.

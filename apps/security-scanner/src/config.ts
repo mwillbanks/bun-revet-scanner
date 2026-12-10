@@ -287,7 +287,14 @@ function stringArray(value: unknown, label: string): string[] {
     throw new Error(`Invalid ${label}`);
   return [...new Set(value as string[])];
 }
-function provider(value: unknown, custom = false): ProviderConfig {
+function provider(
+  value: unknown,
+  {
+    custom = false,
+    maxTimeoutMs = 5000,
+    allowSecretKey = true,
+  }: { custom?: boolean; maxTimeoutMs?: number; allowSecretKey?: boolean } = {},
+): ProviderConfig {
   const raw = object(value, "adapter");
   keys(
     raw,
@@ -296,41 +303,46 @@ function provider(value: unknown, custom = false): ProviderConfig {
       "timeout_ms",
       "batch_size",
       "retries",
-      "secret_key",
+      ...(allowSecretKey ? ["secret_key"] : []),
       ...(custom ? ["name", "module", "options"] : []),
     ],
     "adapter",
   );
   const result: ProviderConfig = {
     enabled: boolean(raw.enabled, "adapter.enabled"),
-    timeout_ms: integer(raw.timeout_ms, 1, 5000, "adapter.timeout_ms"),
+    timeout_ms: integer(raw.timeout_ms, 1, maxTimeoutMs, "adapter.timeout_ms"),
     batch_size: integer(raw.batch_size, 1, 1000, "adapter.batch_size"),
     retries: integer(raw.retries, 0, 3, "adapter.retries"),
   };
-  if (raw.secret_key !== undefined)
+  if (allowSecretKey && raw.secret_key !== undefined)
     result.secret_key = text(raw.secret_key, "adapter.secret_key");
   return result;
 }
-function kindProvider(value: unknown, custom = false): ProviderConfig {
-  const raw = object(value, "adapter");
-  keys(
-    raw,
-    [
-      "enabled",
-      "timeout_ms",
-      "batch_size",
-      "retries",
-      ...(custom ? ["name", "module", "options"] : []),
-    ],
-    "adapter",
-  );
-  const result: ProviderConfig = {
-    enabled: boolean(raw.enabled, "adapter.enabled"),
-    timeout_ms: integer(raw.timeout_ms, 1, 60000, "adapter.timeout_ms"),
-    batch_size: integer(raw.batch_size, 1, 1000, "adapter.batch_size"),
-    retries: integer(raw.retries, 0, 3, "adapter.retries"),
-  };
-  return result;
+const KIND_PROVIDER = { maxTimeoutMs: 60000, allowSecretKey: false } as const;
+function validateTree(stages: Stage[], names: string[]): void {
+  if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
+    throw new Error("Duplicate stage id");
+  for (const stage of stages) {
+    if (stage.adapters.some((name) => !names.includes(name)))
+      throw new Error("Stage references a missing or disabled adapter");
+    if (
+      stage.on_failure !== "apply_fail_mode" &&
+      !stage.on_failure.startsWith("fallback_to:")
+    )
+      throw new Error("Invalid stage failure action");
+  }
+  const visited = new Set<string>();
+  let stage: Stage | undefined = stages[0];
+  while (stage) {
+    if (visited.has(stage.id)) throw new Error("Policy cycle");
+    visited.add(stage.id);
+    if (stage.on_failure === "apply_fail_mode") break;
+    const next = stage.on_failure.slice("fallback_to:".length);
+    stage = stages.find((item) => item.id === next);
+    if (!stage) throw new Error("Missing fallback stage");
+  }
+  if (visited.size !== stages.length)
+    throw new Error("Unreachable policy stage");
 }
 
 function parseKindScanning(
@@ -395,9 +407,9 @@ function parseKindScanning(
   keys(a, [...allowedAdapters, "custom"], `${label}.adapters`);
   const adapters: Record<string, ProviderConfig> = {};
   for (const name of allowedAdapters) {
-    adapters[name] = kindProvider(
+    adapters[name] = provider(
       a[name] ?? defaults.adapters[name as never],
-      false,
+      KIND_PROVIDER,
     );
   }
   if (!Array.isArray(a.custom))
@@ -414,7 +426,7 @@ function parseKindScanning(
         "Custom adapters require trusted local paths or npm imports",
       );
     return {
-      ...kindProvider(
+      ...provider(
         {
           enabled: false,
           timeout_ms: 2000,
@@ -422,7 +434,7 @@ function parseKindScanning(
           retries: 0,
           ...s,
         },
-        true,
+        { ...KIND_PROVIDER, custom: true },
       ),
       name: text(s.name, `${label}.custom.name`),
       module,
@@ -495,30 +507,7 @@ function parseKindScanning(
     // enabled adapters directly), so do not validate its stage references.
     return kindConfig as KindScanningConfig;
   }
-  const stages = policy.tree;
-  if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
-    throw new Error("Duplicate stage id");
-  for (const stage of stages) {
-    if (stage.adapters.some((name) => !names.includes(name)))
-      throw new Error("Stage references a missing or disabled adapter");
-    if (
-      stage.on_failure !== "apply_fail_mode" &&
-      !stage.on_failure.startsWith("fallback_to:")
-    )
-      throw new Error("Invalid stage failure action");
-  }
-  const visited = new Set<string>();
-  let stage: Stage | undefined = stages[0];
-  while (stage) {
-    if (visited.has(stage.id)) throw new Error("Policy cycle");
-    visited.add(stage.id);
-    if (stage.on_failure === "apply_fail_mode") break;
-    const next = stage.on_failure.slice("fallback_to:".length);
-    stage = stages.find((item) => item.id === next);
-    if (!stage) throw new Error("Missing fallback stage");
-  }
-  if (visited.size !== stages.length)
-    throw new Error("Unreachable policy stage");
+  validateTree(policy.tree, names);
   return kindConfig as KindScanningConfig;
 }
 
@@ -623,7 +612,7 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     return {
       ...provider(
         { enabled: false, timeout_ms: 2000, batch_size: 100, retries: 0, ...s },
-        true,
+        { custom: true },
       ),
       name: text(s.name, "custom.name"),
       module,
@@ -754,30 +743,7 @@ export function validatePolicy(config: ScannerConfig): void {
   )
     throw new Error("Impossible quorum");
   if (config.policy.mode !== "fallback-tree") return;
-  const stages = config.policy.tree;
-  if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
-    throw new Error("Duplicate stage id");
-  for (const stage of stages) {
-    if (stage.adapters.some((name) => !names.includes(name)))
-      throw new Error("Stage references a missing or disabled adapter");
-    if (
-      stage.on_failure !== "apply_fail_mode" &&
-      !stage.on_failure.startsWith("fallback_to:")
-    )
-      throw new Error("Invalid stage failure action");
-  }
-  const visited = new Set<string>();
-  let stage: Stage | undefined = stages[0];
-  while (stage) {
-    if (visited.has(stage.id)) throw new Error("Policy cycle");
-    visited.add(stage.id);
-    if (stage.on_failure === "apply_fail_mode") break;
-    const next = stage.on_failure.slice("fallback_to:".length);
-    stage = stages.find((item) => item.id === next);
-    if (!stage) throw new Error("Missing fallback stage");
-  }
-  if (visited.size !== stages.length)
-    throw new Error("Unreachable policy stage");
+  validateTree(config.policy.tree, names);
 }
 async function optionalFile(path: string): Promise<string | undefined> {
   try {

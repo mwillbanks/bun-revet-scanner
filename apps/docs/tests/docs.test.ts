@@ -118,6 +118,40 @@ describe("scan documentation", () => {
     );
     expect(action).toContain("args+=(--download-binaries)");
     expect(action).toContain("git fetch");
+    // A single refspec fetch populates the origin/<branch> remote-tracking
+    // ref; the removed --unshallow/branch/depth fetch chain is gone.
+    expect(action).toContain(
+      'git fetch --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"',
+    );
+    expect(action).not.toContain("--unshallow");
+    expect(action).not.toContain("--depth=1000000");
+    expect(action.match(/git fetch/g)).toHaveLength(1);
+    // Full refs are normalized before fetching (refs/heads/main -> main),
+    // FETCH_HEAD/origin/<branch> are accepted after the fetch, and the
+    // download flag is skipped for alternative/custom-only configs.
+    expect(action).toContain('base_branch="${INPUT_BASE#refs/heads/}"');
+    expect(action).not.toContain("+refs/heads/$INPUT_BASE");
+    expect(action).toContain("FETCH_HEAD");
+    expect(action).toContain('"origin/$base_branch^{commit}"');
+    expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
+  });
+
+  test("action output claims are qualified by format", () => {
+    const docsDir = join(__dirname, "../content");
+    const readme = readFileSync(
+      join(__dirname, "../../security-scanner/README.md"),
+      "utf8",
+    );
+    const configuration = readFileSync(
+      join(docsDir, "configuration.md"),
+      "utf8",
+    );
+    const setup = readFileSync(join(docsDir, "setup.md"), "utf8");
+    for (const doc of [readme, configuration, setup]) {
+      expect(doc).not.toContain("writes SARIF to `revet-results.sarif`");
+      expect(doc).toContain("SARIF with the default `sarif` format");
+      expect(doc).toContain("a JSON document with `format: json`");
+    }
   });
 
   test("scan docs use a runnable file list and valid TOML/JSON claims", () => {

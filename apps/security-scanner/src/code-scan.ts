@@ -11,17 +11,14 @@ import {
   enabledCodeAdapters,
   type ScannerConfig,
 } from "./config.ts";
+import {
+  scanPackages,
+  type ResolvedInput,
+  type ScanDependencies,
+} from "./coordinator.ts";
+import { findingsToSarifResult } from "./sarif.ts";
 
 export type CodeScanKind = "secrets" | "code";
-
-export interface CodeScanOptions {
-  kind: CodeScanKind;
-  changedBase?: string;
-  format: "sarif" | "json" | "both";
-  output?: string;
-  downloadBinaries?: boolean;
-  failOnFindings?: boolean;
-}
 
 export interface CodeScanOutput {
   findings: CodeScanFinding[];
@@ -63,6 +60,7 @@ export async function resolveChangedFiles(
   repoRoot: string,
   base: string,
   git: (args: string[]) => Promise<string> = defaultGit,
+  head = "HEAD",
 ): Promise<string[]> {
   const stdout = await git([
     "-C",
@@ -70,7 +68,7 @@ export async function resolveChangedFiles(
     "diff",
     "--name-only",
     "--diff-filter=d",
-    `${base}...HEAD`,
+    `${base}...${head}`,
   ]);
   return [
     ...new Set(
@@ -83,7 +81,7 @@ export async function resolveChangedFiles(
 }
 
 function dedupe(findings: CodeScanFinding[]): CodeScanFinding[] {
-  const seen = new Set<string>();
+  const byKey = new Map<string, CodeScanFinding>();
   const result: CodeScanFinding[] = [];
   for (const finding of findings) {
     const key = [
@@ -93,9 +91,20 @@ function dedupe(findings: CodeScanFinding[]): CodeScanFinding[] {
       finding.line ?? "",
       finding.column ?? "",
     ].join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(finding);
+    const existing = byKey.get(key);
+    if (existing) {
+      // First non-empty metadata wins: a duplicate at the same location may
+      // carry a url/description/severity the first copy lacked.
+      if (!existing.url && finding.url) existing.url = finding.url;
+      if (!existing.description && finding.description)
+        existing.description = finding.description;
+      if (!existing.severity && finding.severity)
+        existing.severity = finding.severity;
+      continue;
+    }
+    const copy = { ...finding };
+    byKey.set(key, copy);
+    result.push(copy);
   }
   return result;
 }
@@ -280,9 +289,10 @@ export function formatOutput(
   const text =
     format === "json"
       ? JSON.stringify({
-          findings: result.findings,
+          kind: context.kind,
           complete: result.complete,
           failOnFindings: result.failOnFindings ?? false,
+          findings: result.findings,
           tools: [...new Set(result.findings.map((f) => f.tool))],
         })
       : format === "both"
@@ -305,78 +315,11 @@ export function formatOutput(
 // deps kind
 // ---------------------------------------------------------------------------
 
-import {
-  scanPackages,
-  type ResolvedInput,
-  type ScanDependencies,
-} from "./coordinator.ts";
-import { findingsToSarifResult } from "./sarif.ts";
-
 export interface DepsScanOutput {
   findings: CodeScanFinding[];
   sarif: unknown;
   complete: boolean;
   failOnFindings: boolean;
-}
-
-/** Strips // and /* *\/ comments outside strings (bun.lock is JSONC). */
-export function stripJsoncComments(text: string): string {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (inString) {
-      out += ch;
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-    } else if (ch === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i++;
-      if (i < text.length) out += "\n";
-    } else if (ch === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i++; // skip closing '/'
-    } else {
-      out += ch;
-    }
-  }
-  return out;
-}
-
-/** Removes trailing commas outside strings so JSONC parses as JSON. */
-export function stripTrailingCommas(text: string): string {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (inString) {
-      out += ch;
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      out += ch;
-      continue;
-    }
-    if (ch === ",") {
-      let j = i + 1;
-      while (j < text.length && /\s/.test(text[j]!)) j++;
-      if (text[j] === "]" || text[j] === "}") continue;
-    }
-    out += ch;
-  }
-  return out;
 }
 
 /**
@@ -393,9 +336,10 @@ export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
   }
   let lock: { packages?: Record<string, unknown> };
   try {
-    lock = JSON.parse(stripTrailingCommas(stripJsoncComments(text)));
-  } catch {
-    throw new Error(`Lockfile at ${path} is not valid JSON`);
+    lock = Bun.JSONC.parse(text) as { packages?: Record<string, unknown> };
+  } catch (error) {
+    const detail = error instanceof Error ? ` (${error.message})` : "";
+    throw new Error(`Lockfile at ${path} is not valid JSON${detail}`);
   }
   const packages: ResolvedInput[] = [];
   for (const [name, spec] of Object.entries(lock.packages ?? {})) {

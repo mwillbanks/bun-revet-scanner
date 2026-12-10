@@ -5,7 +5,7 @@ import {
   type CodeScanFinding,
 } from "../code-adapter.ts";
 
-export function resolveBinary(tool: string): string {
+function resolveBinary(tool: string): string {
   const cached = binaryPath(tool);
   if (cached) return cached;
   const onPath = Bun.which(tool);
@@ -43,18 +43,43 @@ const LEVEL_TO_SEVERITY: Record<string, CodeScanFinding["severity"]> = {
   none: "unknown",
 };
 
-export function normalizeSarif(
+function normalizeSarif(
   tool: string,
   payload: unknown,
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
 ): CodeScanFinding[] {
   const runs = (payload as { runs?: unknown[] } | undefined)?.runs;
-  const results = (Array.isArray(runs) ? runs : []).flatMap((run) =>
-    Array.isArray((run as { results?: unknown[] } | undefined)?.results)
-      ? (run as { results: unknown[] }).results
-      : [],
-  );
-  return results.map((raw: any) => {
+  // Real SARIF puts the rule URL on tool.driver.rules[].helpUri (keyed by
+  // rule id, referenced from results via ruleId/ruleIndex), not on results.
+  const entries: { raw: any; url: string | undefined }[] = [];
+  for (const run of Array.isArray(runs) ? runs : []) {
+    const rules = (
+      run as {
+        tool?: { driver?: { rules?: any[] } };
+        results?: any[];
+      }
+    )?.tool?.driver?.rules;
+    const ruleList = Array.isArray(rules) ? rules : [];
+    const helpUriById = new Map<string, string>();
+    for (const rule of ruleList) {
+      if (typeof rule?.id === "string" && typeof rule?.helpUri === "string")
+        helpUriById.set(rule.id, rule.helpUri);
+    }
+    const results = (run as { results?: unknown[] } | undefined)?.results;
+    for (const raw of Array.isArray(results) ? results : []) {
+      const byIndex =
+        typeof (raw as any)?.ruleIndex === "number"
+          ? ruleList[(raw as any).ruleIndex]?.helpUri
+          : undefined;
+      entries.push({
+        raw,
+        url:
+          helpUriById.get(String((raw as any)?.ruleId ?? "")) ??
+          (typeof byIndex === "string" ? byIndex : undefined),
+      });
+    }
+  }
+  return entries.map(({ raw, url: ruleUrl }) => {
     const location = raw?.locations?.[0]?.physicalLocation;
     const region = location?.region;
     const level =
@@ -83,7 +108,11 @@ export function normalizeSarif(
         ? { endColumn: Number(region.endColumn) }
         : {}),
       description: String(raw?.message?.text ?? ""),
-      ...(raw?.url ? { url: String(raw.url) } : {}),
+      ...(raw?.url
+        ? { url: String(raw.url) }
+        : ruleUrl
+          ? { url: ruleUrl }
+          : {}),
     };
   });
 }

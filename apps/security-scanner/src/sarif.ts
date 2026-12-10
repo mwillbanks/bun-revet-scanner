@@ -9,7 +9,14 @@ const SARIF_LEVELS: Record<CodeSeverity, "error" | "warning" | "note"> = {
   unknown: "note",
 };
 
-export function sarifResult(finding: CodeScanFinding): Record<string, unknown> {
+// Only tools with a real, known home page get an informationUri; never
+// fabricate one from the tool name (e.g. deps has no such repository).
+const INFORMATION_URIS: Record<string, string> = {
+  betterleaks: "https://github.com/betterleaks/betterleaks",
+  opengrep: "https://github.com/opengrep/opengrep",
+};
+
+function sarifResult(finding: CodeScanFinding): Record<string, unknown> {
   return {
     ruleId: finding.ruleId,
     level: SARIF_LEVELS[finding.severity ?? "unknown"],
@@ -43,11 +50,19 @@ export function sarifResult(finding: CodeScanFinding): Record<string, unknown> {
 function rulesFor(findings: CodeScanFinding[]): Array<Record<string, unknown>> {
   const byId = new Map<string, Record<string, unknown>>();
   for (const finding of findings) {
-    if (byId.has(finding.ruleId)) continue;
-    byId.set(finding.ruleId, {
-      id: finding.ruleId,
-      ...(finding.url ? { helpUri: finding.url } : {}),
-    });
+    const existing = byId.get(finding.ruleId);
+    if (!existing) {
+      byId.set(finding.ruleId, {
+        id: finding.ruleId,
+        ...(finding.url ? { helpUri: finding.url } : {}),
+      });
+      continue;
+    }
+    // First non-empty helpUri wins: a later duplicate may carry the URL the
+    // first finding lacked; conflicting URLs keep the first one seen.
+    // CodeScanFinding has no other rule-level metadata fields (description
+    // is the per-result message), so helpUri is the only merged field here.
+    if (!existing.helpUri && finding.url) existing.helpUri = finding.url;
   }
   return [...byId.values()];
 }
@@ -56,23 +71,7 @@ export function findingsToSarifResult(
   findings: CodeScanFinding[],
   tool: { name: string; version: string },
 ): Record<string, unknown> {
-  return {
-    version: "2.1.0",
-    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
-    runs: [
-      {
-        tool: {
-          driver: {
-            name: tool.name,
-            version: tool.version,
-            informationUri: `https://github.com/${tool.name}/${tool.name}`,
-            rules: rulesFor(findings),
-          },
-        },
-        results: findings.map(sarifResult),
-      },
-    ],
-  };
+  return buildMultiRunSarif([{ tool, findings }]);
 }
 
 export function buildMultiRunSarif(
@@ -84,16 +83,19 @@ export function buildMultiRunSarif(
   return {
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
-    runs: runs.map((run) => ({
-      tool: {
-        driver: {
-          name: run.tool.name,
-          version: run.tool.version,
-          informationUri: `https://github.com/${run.tool.name}/${run.tool.name}`,
-          rules: rulesFor(run.findings),
+    runs: runs.map((run) => {
+      const informationUri = INFORMATION_URIS[run.tool.name];
+      return {
+        tool: {
+          driver: {
+            name: run.tool.name,
+            version: run.tool.version,
+            ...(informationUri ? { informationUri } : {}),
+            rules: rulesFor(run.findings),
+          },
         },
-      },
-      results: run.findings.map(sarifResult),
-    })),
+        results: run.findings.map(sarifResult),
+      };
+    }),
   };
 }

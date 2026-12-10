@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CodeScanFinding, CodeSeverity } from "../src/code-adapter.ts";
-import { findingsToSarifResult } from "../src/sarif.ts";
+import { buildMultiRunSarif, findingsToSarifResult } from "../src/sarif.ts";
 
 const finding = (
   overrides: Omit<Partial<CodeScanFinding>, "severity"> & {
@@ -41,7 +41,9 @@ describe("findingsToSarifResult", () => {
     const run = sarif.runs[0];
     expect(run.tool.driver.name).toBe("betterleaks");
     expect(run.tool.driver.version).toBe("8.24.3");
-    expect(run.tool.driver.informationUri).toBeDefined();
+    expect(run.tool.driver.informationUri).toBe(
+      "https://github.com/betterleaks/betterleaks",
+    );
     expect(run.results).toHaveLength(1);
     const result = run.results[0];
     expect(result.ruleId).toBe("betterleaks:generic-api-key");
@@ -103,11 +105,112 @@ describe("findingsToSarifResult", () => {
     ]);
   });
 
+  test("rule dedup: no-url finding first, later url still sets helpUri", () => {
+    const sarif = findingsToSarifResult(
+      [finding(), finding({ url: "https://example.com/rule/1" })],
+      { name: "betterleaks", version: "8.24.3" },
+    ) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
+    expect(sarif.runs[0].results).toHaveLength(2);
+  });
+
+  test("rule dedup: url first, later no-url finding preserves helpUri", () => {
+    const sarif = findingsToSarifResult(
+      [finding({ url: "https://example.com/rule/1" }), finding()],
+      { name: "betterleaks", version: "8.24.3" },
+    ) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
+  });
+
+  test("rule dedup: conflicting urls keep the first non-empty url", () => {
+    const sarif = findingsToSarifResult(
+      [
+        finding({ url: "https://example.com/first" }),
+        finding({ url: "https://example.com/second" }),
+      ],
+      { name: "betterleaks", version: "8.24.3" },
+    ) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/first",
+      },
+    ]);
+  });
+
+  test("omits a fabricated informationUri for tools without a known home page", () => {
+    const deps = findingsToSarifResult([finding()], {
+      name: "deps",
+      version: "1.0.0",
+    }) as Record<string, any>;
+    expect(deps.runs[0].tool.driver).not.toHaveProperty("informationUri");
+    const custom = buildMultiRunSarif([
+      { tool: { name: "custom-tool", version: "1.0.0" }, findings: [] },
+    ]) as Record<string, any>;
+    expect(custom.runs[0].tool.driver).not.toHaveProperty("informationUri");
+    const opengrep = buildMultiRunSarif([
+      { tool: { name: "opengrep", version: "1.0.0" }, findings: [] },
+    ]) as Record<string, any>;
+    expect(opengrep.runs[0].tool.driver.informationUri).toBe(
+      "https://github.com/opengrep/opengrep",
+    );
+  });
+
+  test("findingsToSarifResult is a single-run buildMultiRunSarif", () => {
+    const findings = [finding(), finding({ url: "https://example.com/r/1" })];
+    const tool = { name: "betterleaks", version: "8.24.3" };
+    expect(findingsToSarifResult(findings, tool)).toEqual(
+      buildMultiRunSarif([{ tool, findings }]),
+    );
+  });
+
   test("empty findings produce an empty results array", () => {
     const sarif = findingsToSarifResult([], {
       name: "betterleaks",
       version: "8.24.3",
     }) as Record<string, any>;
     expect(sarif.runs[0].results).toEqual([]);
+  });
+});
+
+describe("buildMultiRunSarif rule dedup", () => {
+  test("no-url then url in a run still sets helpUri", () => {
+    const sarif = buildMultiRunSarif([
+      {
+        tool: { name: "betterleaks", version: "8.24.3" },
+        findings: [finding(), finding({ url: "https://example.com/rule/1" })],
+      },
+    ]) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
+  });
+
+  test("url then no-url in a run preserves helpUri", () => {
+    const sarif = buildMultiRunSarif([
+      {
+        tool: { name: "betterleaks", version: "8.24.3" },
+        findings: [finding({ url: "https://example.com/rule/1" }), finding()],
+      },
+    ]) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
   });
 });

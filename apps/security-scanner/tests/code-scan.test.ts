@@ -86,6 +86,18 @@ describe("resolveChangedFiles", () => {
     const git = async () => "";
     expect(await resolveChangedFiles("/repo", "main", git)).toEqual([]);
   });
+
+  test("diffs against an explicit head ref when given", async () => {
+    const calls: string[][] = [];
+    const git = async (args: string[]) => {
+      calls.push(args);
+      return "src/b.ts\n";
+    };
+    expect(
+      await resolveChangedFiles("/repo", "base", git, "feature-sha"),
+    ).toEqual(["src/b.ts"]);
+    expect(calls[0]!.join(" ")).toContain("base...feature-sha");
+  });
 });
 
 describe("scanCode", () => {
@@ -517,6 +529,125 @@ describe("scanCode", () => {
     expect(result.complete).toBe(true);
     expect(seenOptions).toEqual({ threshold: 3, label: "x" });
   });
+
+  test("dedupe merges url/description from a later duplicate at same location", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: { betterleaks: { enabled: true } },
+      },
+    });
+    const first = {
+      tool: "betterleaks",
+      ruleId: "generic-api-key",
+      severity: "high" as const,
+      file: "src/foo.ts",
+      line: 12,
+      column: 3,
+      description: "",
+    };
+    const second = {
+      ...first,
+      description: "Generic API key detected",
+      url: "https://example.com/rule/1",
+    };
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: async () => ({
+            findings: [first, second],
+            sarif: {},
+            complete: true,
+          }),
+        }),
+      },
+    );
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({
+      description: "Generic API key detected",
+      url: "https://example.com/rule/1",
+    });
+    // The deduped findings also feed SARIF rules via buildMultiRunSarif
+    // per-adapter runs (raw findings there), so check that path too.
+    const sarif = result.sarif as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
+  });
+
+  test("dedupe keeps first non-empty url/description on conflict", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: { betterleaks: { enabled: true } },
+      },
+    });
+    const base = {
+      tool: "betterleaks",
+      ruleId: "generic-api-key",
+      severity: "high" as const,
+      file: "src/foo.ts",
+      line: 12,
+      description: "first",
+      url: "https://example.com/first",
+    };
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: async () => ({
+            findings: [
+              base,
+              {
+                ...base,
+                description: "second",
+                url: "https://example.com/second",
+              },
+            ],
+            sarif: {},
+            complete: true,
+          }),
+        }),
+      },
+    );
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({
+      description: "first",
+      url: "https://example.com/first",
+    });
+  });
 });
 
 describe("formatOutput", () => {
@@ -589,6 +720,7 @@ describe("formatOutput", () => {
       "json",
     );
     const parsed = JSON.parse(out.text);
+    expect(parsed.kind).toBe("secrets");
     expect(parsed.findings).toEqual(baseResult.findings);
     expect(parsed.complete).toBe(true);
     expect(parsed.failOnFindings).toBe(true);
@@ -608,9 +740,10 @@ describe("formatOutput", () => {
       "json",
     );
     expect(JSON.parse(out.text)).toEqual({
-      findings: [],
+      kind: "secrets",
       complete: true,
       failOnFindings: false,
+      findings: [],
       tools: [],
     });
   });

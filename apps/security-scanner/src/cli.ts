@@ -29,11 +29,13 @@ import {
 } from "./config.ts";
 import {
   formatOutput,
+  loadPackages,
   resolveChangedFiles,
   scanCode,
+  scanDeps,
   type CodeScanKind,
 } from "./code-scan.ts";
-import { downloadBinary, PINNED_BINARIES } from "./binaries.ts";
+import { downloadBinary } from "./binaries.ts";
 import { buildMultiRunSarif } from "./sarif.ts";
 import {
   installHook,
@@ -342,14 +344,14 @@ export function colorize(
 const usage =
   "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
-  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>|--staged]\n" +
+  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings]\n" +
   "       bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]\n" +
   "       bun-revet-scanner --help | --version";
 
 const scanUsage =
-  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>|--staged]\n" +
+  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings]";
 
@@ -459,9 +461,14 @@ export async function main(
     value: string;
   }) => Promise<void> = Bun.secrets.set,
   installSkillsTool: (directory: string) => Promise<void> = installIntent,
+  downloadTool: (tool: string) => Promise<unknown> = downloadBinary,
 ): Promise<number> {
   if (args[0] === "scan")
-    return runScan(args.slice(1), root ?? (await findProjectRoot()));
+    return runScan(
+      args.slice(1),
+      root ?? (await findProjectRoot()),
+      downloadTool,
+    );
   if (args[0] === "hook")
     return runHook(args.slice(1), root ?? (await findProjectRoot()));
   if (args[0] === "skills")
@@ -635,10 +642,6 @@ export async function main(
   }
 }
 
-export function parseNulSeparated(text: string): string[] {
-  return text.split("\0").filter((entry) => entry.length > 0);
-}
-
 async function gitText(root: string, args: string[]): Promise<string> {
   const proc = Bun.spawn(["git", "-C", root, ...args], {
     stdout: "pipe",
@@ -685,15 +688,17 @@ export async function materializeStagedSnapshot(
   const topLevel = (
     await gitText(root, ["rev-parse", "--show-toplevel"])
   ).trim();
-  const files = parseNulSeparated(
+  const files = (
     await gitText(topLevel, [
       "diff",
       "--cached",
       "--name-only",
       "-z",
       "--diff-filter=d",
-    ]),
-  );
+    ])
+  )
+    .split("\0")
+    .filter((entry) => entry.length > 0);
   if (files.length === 0) return { dir: root, files, cleanup: () => {} };
   const dir = mkdtempSync(join(tmpdir(), "revet-staged-"));
   try {
@@ -726,41 +731,11 @@ function writeTextUnderRoot(root: string, path: string, text: string): void {
   writeFileSync(resolved, text);
 }
 
-function resolveJsonText(
-  result: { findings: unknown; complete: boolean; failOnFindings: boolean },
-  out: { text: string; json?: unknown },
-  kind: string,
-): string {
-  const candidate = out.json;
-  if (typeof candidate === "string" && candidate.trim() !== "") {
-    try {
-      JSON.parse(candidate);
-      return candidate;
-    } catch {
-      // Fall through to the text / constructed forms below.
-    }
-  } else if (candidate !== undefined && candidate !== null) {
-    return JSON.stringify(candidate, null, 2);
-  }
-  try {
-    const parsed: unknown = JSON.parse(out.text);
-    if (parsed !== null && typeof parsed === "object") return out.text;
-  } catch {
-    // Text is not JSON (older formatOutput); serialize a document here.
-  }
-  return JSON.stringify(
-    {
-      kind,
-      complete: result.complete,
-      failOnFindings: result.failOnFindings,
-      findings: result.findings,
-    },
-    null,
-    2,
-  );
-}
-
-async function runScan(args: string[], root: string): Promise<number> {
+async function runScan(
+  args: string[],
+  root: string,
+  downloadTool: (tool: string) => Promise<unknown> = downloadBinary,
+): Promise<number> {
   let values: Record<string, unknown>;
   try {
     ({ values } = parseArgs({
@@ -769,6 +744,7 @@ async function runScan(args: string[], root: string): Promise<number> {
       options: {
         kind: { type: "string" },
         changed: { type: "string" },
+        "changed-head": { type: "string" },
         files: { type: "string" },
         staged: { type: "boolean" },
         format: { type: "string", default: "both" },
@@ -802,6 +778,11 @@ async function runScan(args: string[], root: string): Promise<number> {
     return 2;
   }
   const changed = values.changed as string | undefined;
+  const changedHead = values["changed-head"] as string | undefined;
+  if (changedHead !== undefined && changed === undefined) {
+    console.error("--changed-head requires --changed");
+    return 2;
+  }
   const filesArg = values.files as string | undefined;
   const staged = values.staged === true;
   if (
@@ -827,12 +808,8 @@ async function runScan(args: string[], root: string): Promise<number> {
           ? ["opengrep"]
           : [];
     for (const tool of tools) {
-      if (!PINNED_BINARIES[tool]) {
-        console.error(`No pinned binary for ${tool}`);
-        return 1;
-      }
       try {
-        await downloadBinary(tool);
+        await downloadTool(tool);
       } catch (error) {
         console.error(
           `Failed to download ${tool}: ${error instanceof Error ? error.message : String(error)}`,
@@ -852,7 +829,12 @@ async function runScan(args: string[], root: string): Promise<number> {
       .filter(Boolean);
   } else if (changed !== undefined) {
     try {
-      files = await resolveChangedFiles(root, changed);
+      files = await resolveChangedFiles(
+        root,
+        changed,
+        undefined,
+        changedHead ?? "HEAD",
+      );
     } catch (error) {
       console.error(
         `Failed to resolve changed files: ${error instanceof Error ? error.message : String(error)}`,
@@ -886,7 +868,6 @@ async function runScan(args: string[], root: string): Promise<number> {
         );
         return 2;
       }
-      const { loadPackages, scanDeps } = await import("./code-scan.ts");
       const packages = await loadPackages(root);
       result = await scanDeps({ packages }, config);
     } else if (files !== undefined && files.length === 0) {
@@ -928,12 +909,18 @@ async function runScan(args: string[], root: string): Promise<number> {
     },
     format,
   );
-  if (format === "json") {
-    const jsonText = resolveJsonText(
-      result,
-      out as { text: string; json?: unknown },
+  const jsonText = JSON.stringify(
+    {
       kind,
-    );
+      complete: result.complete,
+      failOnFindings: result.failOnFindings ?? false,
+      findings: result.findings,
+      tools: [...new Set(result.findings.map((f) => f.tool))],
+    },
+    null,
+    2,
+  );
+  if (format === "json") {
     const outputPath = values.output as string | undefined;
     if (outputPath !== undefined) {
       writeTextUnderRoot(root, outputPath, jsonText + "\n");
@@ -942,7 +929,20 @@ async function runScan(args: string[], root: string): Promise<number> {
     }
   } else {
     const sarifText = JSON.stringify(result.sarif, null, 2);
-    if (out.sarifOutput === "stdout") {
+    if (format === "both") {
+      // Emit the normalized JSON document in addition to SARIF. Stdout
+      // purity: when SARIF owns stdout the JSON document goes to stderr;
+      // when SARIF is written to a file the JSON document owns stdout and
+      // the human summary goes to stderr.
+      if (out.sarifOutput === "stdout") {
+        console.log(sarifText);
+        console.error(jsonText);
+      } else {
+        writeTextUnderRoot(root, out.sarifOutput, sarifText);
+        console.log(jsonText);
+        console.error(out.text);
+      }
+    } else if (out.sarifOutput === "stdout") {
       // Stdout carries only SARIF JSON; the human summary goes to stderr.
       console.log(sarifText);
       console.error(out.text);

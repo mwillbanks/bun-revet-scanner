@@ -1,5 +1,5 @@
 name: "Bun Revet Scanner"
-description: "Run the Bun Revet Scanner against a repo and write SARIF for code, secret, or dependency scanning."
+description: "Run the Bun Revet Scanner against a repo and write the selected output (SARIF by default; a JSON document with format json) for code, secret, or dependency scanning."
 branding:
   icon: "shield"
   color: "green"
@@ -57,22 +57,33 @@ runs:
         cd "$GITHUB_WORKSPACE"
         args=(scan --kind "$INPUT_KIND" --format "$INPUT_FORMAT" --output "$GITHUB_WORKSPACE/revet-results.sarif")
         if [ -n "$INPUT_BASE" ]; then
+          # Normalize full refs: refs/heads/main must fetch branch "main",
+          # not refs/heads/refs/heads/main.
+          base_branch="${INPUT_BASE#refs/heads/}"
           changed_ref="$INPUT_BASE"
           if ! git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1; then
-            git fetch --no-tags --unshallow origin "$INPUT_BASE" >/dev/null 2>&1 \
-              || git fetch --no-tags origin "$INPUT_BASE" >/dev/null 2>&1 \
-              || git fetch --no-tags --depth=1000000 origin "+refs/heads/$INPUT_BASE:refs/remotes/origin/$INPUT_BASE" >/dev/null 2>&1 \
-              || true
-            git fetch --no-tags origin "+refs/heads/$INPUT_BASE:refs/remotes/origin/$INPUT_BASE" >/dev/null 2>&1 || true
-            if ! git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1 \
-               && git rev-parse --verify --quiet "origin/$INPUT_BASE^{commit}" >/dev/null 2>&1; then
-              changed_ref="origin/$INPUT_BASE"
+            git fetch --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch" >/dev/null 2>&1 || true
+            if git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1; then
+              changed_ref="$INPUT_BASE"
+            elif git rev-parse --verify --quiet "FETCH_HEAD^{commit}" >/dev/null 2>&1; then
+              changed_ref="$(git rev-parse FETCH_HEAD)"
+            elif git rev-parse --verify --quiet "origin/$base_branch^{commit}" >/dev/null 2>&1; then
+              changed_ref="origin/$base_branch"
             fi
           fi
           args+=(--changed "$changed_ref")
         fi
         if [ "$INPUT_DOWNLOAD_BINARIES" = "true" ]; then
-          args+=(--download-binaries)
+          # The CLI downloads by kind (secrets -> betterleaks, code -> opengrep)
+          # regardless of which adapters the config enables, and a download
+          # failure aborts the scan. Only request downloads when there is no
+          # config file or the config mentions a default adapter; a config
+          # enabling only alternative/custom adapters must not be blocked by
+          # an unused default-binary download.
+          if [ ! -f "$GITHUB_WORKSPACE/revet-scanner.toml" ] \
+             || grep -Eq 'betterleaks|opengrep' "$GITHUB_WORKSPACE/revet-scanner.toml"; then
+            args+=(--download-binaries)
+          fi
         fi
         if [ "$INPUT_FAIL_ON_FINDINGS" != "true" ]; then
           args+=(--no-fail-on-findings)
@@ -80,5 +91,5 @@ runs:
         bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" "${args[@]}"
       shell: bash
 
-    # Uploading revet-results.sarif to code scanning or artifact storage is
-    # left to the consumer's workflow.
+    # Uploading revet-results.sarif (the sarif/both formats) to code scanning
+    # or artifact storage is left to the consumer's workflow.

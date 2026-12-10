@@ -5,11 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   binaryPath,
-  cacheDir,
-  detectArchiveFormat,
   downloadBinary,
   PINNED_BINARIES,
-  platformArch,
 } from "../src/binaries.ts";
 import { mkdir } from "node:fs/promises";
 
@@ -49,50 +46,79 @@ async function tarGzOf(member: string, content: string) {
   return readFile(join(root, "archive.tar.gz"));
 }
 
-describe("cacheDir", () => {
-  test("linux default is ~/.cache/bun-revet-scanner", () => {
-    expect(cacheDir({ HOME: "/home/u" }, "linux")).toBe(
-      "/home/u/.cache/bun-revet-scanner",
-    );
-  });
-  test("linux respects XDG_CACHE_HOME", () => {
-    expect(cacheDir({ HOME: "/home/u", XDG_CACHE_HOME: "/xdg" }, "linux")).toBe(
-      "/xdg/bun-revet-scanner",
-    );
-  });
-  test("macos default is ~/Library/Caches/bun-revet-scanner", () => {
-    expect(cacheDir({ HOME: "/Users/u" }, "darwin")).toBe(
-      "/Users/u/Library/Caches/bun-revet-scanner",
-    );
-  });
-  test("macos respects XDG_CACHE_HOME", () => {
-    expect(
-      cacheDir({ HOME: "/Users/u", XDG_CACHE_HOME: "/xdg" }, "darwin"),
-    ).toBe("/xdg/bun-revet-scanner");
-  });
-  test("windows default is %LOCALAPPDATA%/bun-revet-scanner", () => {
-    expect(
-      cacheDir({ LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local" }, "win32"),
-    ).toBe("C:\\Users\\u\\AppData\\Local\\bun-revet-scanner");
-  });
-  test("windows respects XDG_CACHE_HOME", () => {
-    expect(
-      cacheDir(
-        {
-          LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local",
-          XDG_CACHE_HOME: "D:\\cache",
-        },
-        "win32",
-      ),
-    ).toBe("D:\\cache\\bun-revet-scanner");
-  });
-});
-
 describe("binaryPath", () => {
   test("returns undefined when the binary is not downloaded", () => {
     expect(
       binaryPath("betterleaks", { HOME: "/home/u" }, "linux"),
     ).toBeUndefined();
+  });
+  test("resolves cache locations via XDG, macOS, and Windows defaults", async () => {
+    async function seed(
+      cacheRoot: string,
+      platformKey: string,
+      binaryName: string,
+    ): Promise<string> {
+      const dir = join(cacheRoot, "bin", "betterleaks", "1.10.1");
+      await mkdir(dir, { recursive: true });
+      const target = join(dir, binaryName);
+      const content = Buffer.from("cached-binary");
+      await Bun.write(target, content);
+      const specSha = PINNED_BINARIES.betterleaks?.[platformKey]?.sha256;
+      expect(specSha).toBeString();
+      await Bun.write(`${target}.sha256`, `${sha256(content)}\n${specSha}\n`);
+      return target;
+    }
+    // XDG_CACHE_HOME wins on linux.
+    const xdg = await tmp();
+    const xdgTarget = await seed(
+      join(xdg, "bun-revet-scanner"),
+      "linux-x64",
+      "betterleaks",
+    );
+    expect(
+      binaryPath(
+        "betterleaks",
+        { HOME: "/home/u", XDG_CACHE_HOME: xdg },
+        "linux",
+        "x64",
+      ),
+    ).toBe(xdgTarget);
+    // macOS default is ~/Library/Caches/bun-revet-scanner.
+    const home = await tmp();
+    const darwinTarget = await seed(
+      join(home, "Library", "Caches", "bun-revet-scanner"),
+      "darwin-x64",
+      "betterleaks",
+    );
+    expect(binaryPath("betterleaks", { HOME: home }, "darwin", "x64")).toBe(
+      darwinTarget,
+    );
+    // Windows default is %LOCALAPPDATA%/bun-revet-scanner. With a relative
+    // LOCALAPPDATA the win32-joined candidate is a single backslash-named
+    // file on POSIX hosts; clean it up afterwards.
+    const winCandidate =
+      "cache-root\\bun-revet-scanner\\bin\\betterleaks\\1.10.1\\betterleaks.exe";
+    try {
+      const content = Buffer.from("cached-binary");
+      await Bun.write(winCandidate, content);
+      const specSha = PINNED_BINARIES.betterleaks?.["win32-x64"]?.sha256;
+      expect(specSha).toBeString();
+      await Bun.write(
+        `${winCandidate}.sha256`,
+        `${sha256(content)}\n${specSha}\n`,
+      );
+      expect(
+        binaryPath(
+          "betterleaks",
+          { LOCALAPPDATA: "cache-root" },
+          "win32",
+          "x64",
+        ),
+      ).toBe(winCandidate);
+    } finally {
+      await rm(winCandidate, { force: true });
+      await rm(`${winCandidate}.sha256`, { force: true });
+    }
   });
   test("returns a cached archive binary only when its sidecar verifies", async () => {
     const home = await tmp();
@@ -114,11 +140,13 @@ describe("binaryPath", () => {
     expect(binaryPath("betterleaks", { HOME: home }, "linux", "x64")).toBe(
       target,
     );
-    // Legacy single-line sidecar (binary hash only) also verifies.
+    // Single-line sidecar (binary hash only, no archive line) is not
+    // trusted: only the two-line sidecar binds the binary to a verified
+    // archive checksum.
     await Bun.write(`${target}.sha256`, `${sha256(content)}\n`);
-    expect(binaryPath("betterleaks", { HOME: home }, "linux", "x64")).toBe(
-      target,
-    );
+    expect(
+      binaryPath("betterleaks", { HOME: home }, "linux", "x64"),
+    ).toBeUndefined();
     await Bun.write(target, "tampered");
     expect(
       binaryPath("betterleaks", { HOME: home }, "linux", "x64"),
@@ -389,20 +417,192 @@ describe("downloadBinary error paths", () => {
   });
 });
 
-describe("platformArch", () => {
-  test("maps only supported platform/arch combinations", () => {
-    expect(platformArch("linux", "x64")).toBe("linux-x64");
-    expect(platformArch("linux", "arm64")).toBe("linux-arm64");
-    expect(platformArch("darwin", "arm64")).toBe("darwin-arm64");
-    expect(platformArch("win32", "x64")).toBe("win32-x64");
-    expect(platformArch("win32", "arm64")).toBe("win32-arm64");
+describe("directory-seeded cache recovery", () => {
+  function archiveOptions(
+    cache: string,
+    payload: Buffer<ArrayBuffer>,
+    counter: { fetches: number },
+  ) {
+    return {
+      fetch: async () => {
+        counter.fetches++;
+        return new Response(payload, { status: 200 });
+      },
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      expectedSha256: sha256(payload),
+      extract: async (archive: Buffer, destDir: string) => {
+        await mkdir(destDir, { recursive: true });
+        await Bun.write(join(destDir, "betterleaks"), archive);
+      },
+    };
+  }
+
+  async function expectExecutableFile(path: string, payload: Buffer) {
+    const info = await stat(path);
+    expect(info.isFile()).toBe(true);
+    if (process.platform !== "win32") expect(info.mode & 0o111).not.toBe(0);
+    expect((await readFile(path)).equals(payload)).toBe(true);
+  }
+
+  test("re-downloads when the cached target is a directory", async () => {
+    const cache = await tmp();
+    const dir = join(cache, "bin", "betterleaks", "1.10.1");
+    const target = join(dir, "betterleaks");
+    await mkdir(join(target, "nested"), { recursive: true });
+    await Bun.write(join(target, "nested", "junk"), "seeded");
+    // Real archive + default extraction: rename onto the seeded directory
+    // must not throw EISDIR.
+    const payload = await tarGzOf("betterleaks", "recovered-binary");
+    const path = await downloadBinary("betterleaks", {
+      fetch: async () => new Response(payload, { status: 200 }),
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      expectedSha256: sha256(payload),
+    });
+    expect(path).toBe(target);
+    await expectExecutableFile(path, Buffer.from("recovered-binary"));
   });
-  test("returns undefined for unsupported platforms and architectures", () => {
-    expect(platformArch("freebsd", "x64")).toBeUndefined();
-    expect(platformArch("linux", "ia32")).toBeUndefined();
-    expect(platformArch("linux", "arm")).toBeUndefined();
-    expect(platformArch("aix", "arm64")).toBeUndefined();
+
+  test("re-downloads when the sidecar is a directory and the target is unverifiable", async () => {
+    const cache = await tmp();
+    const dir = join(cache, "bin", "betterleaks", "1.10.1");
+    await mkdir(dir, { recursive: true });
+    const target = join(dir, "betterleaks");
+    await Bun.write(target, "unverified-seed");
+    await mkdir(join(`${target}.sha256`, "nested"), { recursive: true });
+    await Bun.write(join(`${target}.sha256`, "nested", "junk"), "seeded");
+    const payload = Buffer.from("fresh-binary");
+    const counter = { fetches: 0 };
+    const path = await downloadBinary(
+      "betterleaks",
+      archiveOptions(cache, payload, counter),
+    );
+    expect(counter.fetches).toBe(1);
+    expect(path).toBe(target);
+    await expectExecutableFile(path, payload);
+    expect((await stat(`${target}.sha256`)).isFile()).toBe(true);
+    expect(await readFile(`${target}.sha256`, "utf8")).toContain(
+      sha256(payload),
+    );
   });
+
+  test("re-downloads a raw binary when both target and sidecar are directories", async () => {
+    const cache = await tmp();
+    const dir = join(cache, "bin", "opengrep", "1.33.1");
+    const target = join(dir, "opengrep");
+    await mkdir(join(target, "nested"), { recursive: true });
+    await Bun.write(join(target, "nested", "junk"), "seeded");
+    await mkdir(join(`${target}.sha256`, "nested"), { recursive: true });
+    await Bun.write(join(`${target}.sha256`, "nested", "junk"), "seeded");
+    const payload = Buffer.from("good-raw-recovered");
+    const counter = { fetches: 0 };
+    const path = await downloadBinary("opengrep", {
+      fetch: async () => {
+        counter.fetches++;
+        return new Response(payload, { status: 200 });
+      },
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      expectedSha256: sha256(payload),
+    });
+    expect(counter.fetches).toBe(1);
+    expect(path).toBe(target);
+    await expectExecutableFile(path, payload);
+  });
+
+  test("replaces an orphan sidecar directory when no target is cached", async () => {
+    const cache = await tmp();
+    const dir = join(cache, "bin", "betterleaks", "1.10.1");
+    const target = join(dir, "betterleaks");
+    await mkdir(join(`${target}.sha256`, "nested"), { recursive: true });
+    await Bun.write(join(`${target}.sha256`, "nested", "junk"), "seeded");
+    const payload = Buffer.from("fresh-binary");
+    const counter = { fetches: 0 };
+    const path = await downloadBinary(
+      "betterleaks",
+      archiveOptions(cache, payload, counter),
+    );
+    expect(counter.fetches).toBe(1);
+    await expectExecutableFile(path, payload);
+    expect((await stat(`${target}.sha256`)).isFile()).toBe(true);
+    expect(await readFile(`${target}.sha256`, "utf8")).toContain(
+      sha256(payload),
+    );
+  });
+
+  test("repairs a directory sidecar on a directly verified archive hit without refetching", async () => {
+    const cache = await tmp();
+    const dir = join(cache, "bin", "betterleaks", "1.10.1");
+    await mkdir(dir, { recursive: true });
+    const target = join(dir, "betterleaks");
+    const content = Buffer.from("direct-hash-cached");
+    await Bun.write(target, content);
+    await mkdir(join(`${target}.sha256`, "nested"), { recursive: true });
+    await Bun.write(join(`${target}.sha256`, "nested", "junk"), "seeded");
+    const counter = { fetches: 0 };
+    const path = await downloadBinary("betterleaks", {
+      fetch: async () => {
+        counter.fetches++;
+        return new Response(content, { status: 200 });
+      },
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      expectedSha256: sha256(content),
+    });
+    expect(path).toBe(target);
+    expect(counter.fetches).toBe(0);
+    await expectExecutableFile(path, content);
+    expect((await stat(`${target}.sha256`)).isFile()).toBe(true);
+    expect(await readFile(`${target}.sha256`, "utf8")).toContain(
+      sha256(content),
+    );
+  });
+
+  test("binaryPath returns undefined, not a throw, for directory target or sidecar", async () => {
+    const home = await tmp();
+    const dir = join(
+      home,
+      ".cache",
+      "bun-revet-scanner",
+      "bin",
+      "betterleaks",
+      "1.10.1",
+    );
+    const target = join(dir, "betterleaks");
+    await mkdir(target, { recursive: true });
+    expect(
+      binaryPath("betterleaks", { HOME: home }, "linux", "x64"),
+    ).toBeUndefined();
+    await rm(target, { recursive: true });
+    await Bun.write(target, "no-verifiable-sidecar");
+    await mkdir(`${target}.sha256`, { recursive: true });
+    expect(
+      binaryPath("betterleaks", { HOME: home }, "linux", "x64"),
+    ).toBeUndefined();
+  });
+
+  test("re-downloads when the cache version path is a file, not a directory", async () => {
+    const cache = await tmp();
+    const parent = join(cache, "bin", "betterleaks");
+    await mkdir(parent, { recursive: true });
+    await Bun.write(join(parent, "1.10.1"), "not-a-directory");
+    const payload = Buffer.from("fresh-binary");
+    const counter = { fetches: 0 };
+    const path = await downloadBinary(
+      "betterleaks",
+      archiveOptions(cache, payload, counter),
+    );
+    expect(counter.fetches).toBe(1);
+    await expectExecutableFile(path, payload);
+  });
+});
+
+describe("unsupported platform/arch", () => {
   test("binaryPath is undefined on unsupported hosts", () => {
     expect(
       binaryPath("betterleaks", { HOME: "/home/u" }, "freebsd", "x64"),
@@ -452,23 +652,6 @@ describe("archive formats", () => {
     expect(PINNED_BINARIES.betterleaks?.["win32-x64"]?.format).toBe("zip");
     expect(PINNED_BINARIES.betterleaks?.["win32-arm64"]?.format).toBe("zip");
     expect(PINNED_BINARIES.opengrep?.["linux-x64"]?.format).toBe("raw");
-  });
-  test("detectArchiveFormat uses magic bytes, then the spec hint", () => {
-    expect(
-      detectArchiveFormat(Buffer.from([0x50, 0x4b, 0x03, 0x04]), "tar.gz"),
-    ).toBe("zip");
-    expect(detectArchiveFormat(Buffer.from([0x1f, 0x8b, 0x08]), "zip")).toBe(
-      "tar.gz",
-    );
-    expect(detectArchiveFormat(Buffer.from("???"), "zip")).toBe("zip");
-    expect(detectArchiveFormat(Buffer.from("???"), "tar.gz")).toBe("tar.gz");
-    expect(detectArchiveFormat(Buffer.from("???"))).toBe("tar.gz");
-    expect(
-      detectArchiveFormat(Buffer.from([0x50, 0x4b, 0x05, 0x06]), "tar.gz"),
-    ).toBe("zip");
-    expect(detectArchiveFormat(Buffer.from([0x50, 0x4b, 0x07, 0x08]))).toBe(
-      "zip",
-    );
   });
   test("corrupt ZIP bytes fail with a ZIP extraction error", async () => {
     const cache = await tmp();

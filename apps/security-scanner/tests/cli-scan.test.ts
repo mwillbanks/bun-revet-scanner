@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -10,34 +8,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  main,
-  materializeStagedSnapshot,
-  parseNulSeparated,
-} from "../src/cli.ts";
+import { main, prepareInit } from "../src/cli.ts";
+
+// Unit suite: pure/mocked CLI cases only. Cases that spawn real git
+// processes live in cli-scan.integration.test.ts (per the repo rule that
+// tests starting real processes belong in the integration suite).
 
 const roots: string[] = [];
 function project(): string {
   const root = mkdtempSync(join(tmpdir(), "revet-cli-scan-"));
   roots.push(root);
   return root;
-}
-
-function git(root: string, ...args: string[]): void {
-  execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
-}
-
-function initGit(root: string): void {
-  git(root, "init", "-q");
-  git(root, "config", "user.email", "test@example.invalid");
-  git(root, "config", "user.name", "Revet Test");
-  git(root, "config", "commit.gpgsign", "false");
-}
-
-function commitFile(root: string, name: string, content: string): void {
-  writeFileSync(join(root, name), content);
-  git(root, "add", name);
-  git(root, "commit", "-q", "-m", "seed");
 }
 
 async function captureConsole(
@@ -132,25 +113,6 @@ describe("scan subcommand", () => {
     }
   });
 
-  test("empty --changed is a clean no-op", async () => {
-    const root = project();
-    initGit(root);
-    commitFile(root, "a.ts", "export const a = 1;\n");
-    const code = await main(
-      ["scan", "--kind", "secrets", "--changed", "HEAD"],
-      root,
-    );
-    expect(code).toBe(0);
-  });
-
-  test("--staged with nothing staged is a clean no-op", async () => {
-    const root = project();
-    initGit(root);
-    commitFile(root, "a.ts", "export const a = 1;\n");
-    const code = await main(["scan", "--kind", "secrets", "--staged"], root);
-    expect(code).toBe(0);
-  });
-
   test("--staged and --files together are a usage error", async () => {
     const root = project();
     const code = await main(
@@ -158,34 +120,6 @@ describe("scan subcommand", () => {
       root,
     );
     expect(code).toBe(2);
-  });
-
-  test("materializeStagedSnapshot captures index content, not the working tree", async () => {
-    const root = project();
-    initGit(root);
-    commitFile(root, "a.ts", "export const a = 1;\n");
-    writeFileSync(join(root, "secret.ts"), "const token = 'staged-secret';\n");
-    git(root, "add", "secret.ts");
-    // Working-tree edit after staging must not leak into the snapshot.
-    writeFileSync(join(root, "secret.ts"), "const token = 'clean';\n");
-    const snapshot = await materializeStagedSnapshot(root);
-    try {
-      expect(snapshot.files).toEqual(["secret.ts"]);
-      expect(readFileSync(join(snapshot.dir, "secret.ts"), "utf8")).toContain(
-        "staged-secret",
-      );
-      expect(
-        readFileSync(join(snapshot.dir, "secret.ts"), "utf8"),
-      ).not.toContain("clean");
-    } finally {
-      snapshot.cleanup();
-    }
-    expect(existsSync(snapshot.dir)).toBe(false);
-  });
-
-  test("parseNulSeparated handles -z output", () => {
-    expect(parseNulSeparated("a.ts\0dir/b.ts\0")).toEqual(["a.ts", "dir/b.ts"]);
-    expect(parseNulSeparated("")).toEqual([]);
   });
 
   test("SARIF to stdout keeps stdout valid JSON; summary goes to stderr", async () => {
@@ -212,7 +146,17 @@ describe("scan subcommand", () => {
       ),
     );
     expect(code).toBe(0);
-    const parsed = JSON.parse(stdout) as { findings?: unknown };
+    const parsed = JSON.parse(stdout) as {
+      kind?: string;
+      findings?: unknown;
+      complete?: boolean;
+      failOnFindings?: boolean;
+      tools?: unknown;
+    };
+    expect(parsed.kind).toBe("secrets");
+    expect(parsed.complete).toBe(true);
+    expect(parsed.failOnFindings).toBe(false);
+    expect(parsed.tools).toEqual([]);
     expect(Array.isArray(parsed.findings)).toBe(true);
     expect(parsed.findings).toEqual([]);
   });
@@ -239,6 +183,33 @@ describe("scan subcommand", () => {
       findings?: unknown;
     };
     expect(parsed.findings).toEqual([]);
+  });
+
+  test("--format sarif with --output writes SARIF to the file and summary to stdout", async () => {
+    const root = project();
+    const output = join(root, "out.sarif");
+    const { code, stdout } = await captureConsole(() =>
+      main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--files",
+          "",
+          "--format",
+          "sarif",
+          "--output",
+          output,
+        ],
+        root,
+      ),
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(readFileSync(output, "utf8")) as {
+      version?: string;
+    };
+    expect(parsed.version).toBe("2.1.0");
+    expect(stdout).toContain("0 findings");
   });
 });
 
@@ -267,6 +238,21 @@ describe("scan subcommand edge cases", () => {
     expect(code).toBe(2);
   });
 
+  test("--changed-head without --changed is a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "secrets", "--changed-head", "abc123"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("--staged does not apply to the deps kind", async () => {
+    const root = project();
+    const code = await main(["scan", "--kind", "deps", "--staged"], root);
+    expect(code).toBe(2);
+  });
+
   test("--files with the deps kind is a usage error", async () => {
     const root = project();
     const code = await main(
@@ -274,31 +260,6 @@ describe("scan subcommand edge cases", () => {
       root,
     );
     expect(code).toBe(2);
-  });
-
-  test("hook install in a non-git directory errors and creates nothing", async () => {
-    const root = project();
-    const code = await main(
-      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
-      root,
-    );
-    expect(code).toBe(1);
-    expect(existsSync(join(root, ".git"))).toBe(false);
-  });
-
-  test("hook install/uninstall round trip", async () => {
-    const root = project();
-    initGit(root);
-    const install = await main(
-      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
-      root,
-    );
-    expect(install).toBe(0);
-    const uninstall = await main(
-      ["hook", "uninstall", "--kind", "secrets", "--mode", "pre-commit"],
-      root,
-    );
-    expect(uninstall).toBe(0);
   });
 
   test("hook with unknown subcommand is a usage error", async () => {
@@ -322,33 +283,35 @@ describe("scan subcommand edge cases", () => {
     expect(code).toBe(2);
   });
 
-  test("hook install with a non-revet existing hook exits 1", async () => {
+  test("hook with an unknown flag is a usage error", async () => {
     const root = project();
-    initGit(root);
-    const { chmodSync } = await import("node:fs");
-    const hooksDir = join(root, ".git", "hooks");
-    mkdirSync(hooksDir, { recursive: true });
-    const path = join(hooksDir, "pre-commit");
-    writeFileSync(path, "#!/bin/sh\necho mine\n");
-    chmodSync(path, 0o755);
     const code = await main(
-      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
+      ["hook", "install", "--kind", "secrets", "--bogus"],
       root,
     );
-    expect(code).toBe(1);
+    expect(code).toBe(2);
+  });
+
+  test("init without --dry-run requires an interactive terminal", async () => {
+    const root = project();
+    const stdin = process.stdin as { isTTY?: boolean | undefined };
+    const stdout = process.stdout as { isTTY?: boolean | undefined };
+    const previousIn = stdin.isTTY;
+    const previousOut = stdout.isTTY;
+    stdin.isTTY = undefined;
+    stdout.isTTY = undefined;
+    try {
+      await expect(main(["init"], root)).rejects.toThrow(
+        /interactive terminal/,
+      );
+    } finally {
+      stdin.isTTY = previousIn;
+      stdout.isTTY = previousOut;
+    }
   });
 });
 
 describe("scan subcommand more paths", () => {
-  test("--changed with a non-repo root exits 1", async () => {
-    const root = project();
-    const code = await main(
-      ["scan", "--kind", "secrets", "--changed", "main"],
-      root,
-    );
-    expect(code).toBe(1);
-  });
-
   test("--download-binaries with the deps kind proceeds without tools", async () => {
     const root = project();
     const code = await main(
@@ -364,6 +327,20 @@ describe("scan subcommand more paths", () => {
     expect(code).toBe(1);
   });
 
+  test("deps with an empty lockfile scans clean and emits JSON", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "bun.lock"),
+      '{"lockfileVersion":1,"packages":{}}\n',
+    );
+    const { code, stdout } = await captureConsole(() =>
+      main(["scan", "--kind", "deps", "--format", "json"], root),
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(stdout) as { findings?: unknown };
+    expect(parsed.findings).toEqual([]);
+  });
+
   test("hook --help prints usage and exits 0", async () => {
     const root = project();
     const code = await main(["hook", "--help"], root);
@@ -374,5 +351,162 @@ describe("scan subcommand more paths", () => {
     const root = project();
     const code = await main(["hook", "help"], root);
     expect(code).toBe(0);
+  });
+
+  test("--fail-on-findings and --no-fail-on-findings exit 0 on a clean scan", async () => {
+    const root = project();
+    await expect(
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--fail-on-findings"],
+        root,
+      ),
+    ).resolves.toBe(0);
+    await expect(
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--no-fail-on-findings"],
+        root,
+      ),
+    ).resolves.toBe(0);
+  });
+});
+
+describe("--format both", () => {
+  test("both with SARIF on stdout: stdout is sole SARIF JSON, JSON document goes to stderr", async () => {
+    const root = project();
+    const { code, stdout, stderr } = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--format", "both"],
+        root,
+      ),
+    );
+    expect(code).toBe(0);
+    const sarif = JSON.parse(stdout) as { version?: string };
+    expect(sarif.version).toBe("2.1.0");
+    const doc = JSON.parse(stderr) as {
+      kind?: string;
+      findings?: unknown;
+      complete?: boolean;
+      failOnFindings?: boolean;
+      tools?: unknown;
+    };
+    expect(doc.kind).toBe("secrets");
+    expect(doc.findings).toEqual([]);
+    expect(doc.complete).toBe(true);
+    expect(doc.failOnFindings).toBe(false);
+    expect(doc.tools).toEqual([]);
+  });
+
+  test("both with --output: SARIF written to file, JSON document on stdout, summary to stderr", async () => {
+    const root = project();
+    const output = join(root, "out.sarif");
+    const { code, stdout, stderr } = await captureConsole(() =>
+      main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--files",
+          "",
+          "--format",
+          "both",
+          "--output",
+          output,
+        ],
+        root,
+      ),
+    );
+    expect(code).toBe(0);
+    const sarif = JSON.parse(readFileSync(output, "utf8")) as {
+      version?: string;
+    };
+    expect(sarif.version).toBe("2.1.0");
+    const doc = JSON.parse(stdout) as { findings?: unknown };
+    expect(doc.findings).toEqual([]);
+    expect(stderr).toContain("0 findings");
+  });
+});
+
+describe("--download-binaries with an injected downloader", () => {
+  const unusedTerminal = () => {
+    throw new Error("no terminal in scan tests");
+  };
+  const noopSecret = async () => {};
+  const noopSkills = async () => {};
+
+  test("secrets downloads betterleaks and code downloads opengrep", async () => {
+    const root = project();
+    const calls: string[] = [];
+    const downloadTool = async (tool: string) => {
+      calls.push(tool);
+    };
+    for (const [kind, tool] of [
+      ["secrets", "betterleaks"],
+      ["code", "opengrep"],
+    ] as const) {
+      calls.length = 0;
+      const code = await main(
+        ["scan", "--kind", kind, "--files", "", "--download-binaries"],
+        root,
+        unusedTerminal,
+        noopSecret,
+        noopSkills,
+        downloadTool,
+      );
+      expect(code).toBe(0);
+      expect(calls).toEqual([tool]);
+    }
+  });
+
+  test("a failed download exits 1 before scanning", async () => {
+    const root = project();
+    const downloadTool = async () => {
+      throw new Error("offline");
+    };
+    const { code, stderr } = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--download-binaries"],
+        root,
+        unusedTerminal,
+        noopSecret,
+        noopSkills,
+        downloadTool,
+      ),
+    );
+    expect(code).toBe(1);
+    expect(stderr).toContain("Failed to download betterleaks: offline");
+  });
+});
+
+describe("prepareInit guards", () => {
+  test("intent setup requires a package.json", () => {
+    const root = project();
+    expect(() =>
+      prepareInit(root, {
+        adapters: [],
+        mode: "fallback-tree",
+        quorum: 1,
+        intent: true,
+      }),
+    ).toThrow(/package\.json/);
+  });
+
+  test("an inline policy table cannot be edited safely", () => {
+    const root = project();
+    writeFileSync(
+      join(root, "revet-scanner.toml"),
+      'policy = { mode = "any" }\n',
+    );
+    expect(() => prepareInit(root)).toThrow(/Cannot edit \[policy\] safely/);
+  });
+
+  test("a key appearing inside a multiline string is not uniquely editable", () => {
+    const root = project();
+    writeFileSync(
+      join(root, "revet-scanner.toml"),
+      '[policy]\nnote = """\nmode = "ignore"\n"""\nmode = "any"\n',
+    );
+    expect(() => prepareInit(root)).toThrow(
+      /Cannot locate policy\.mode uniquely/,
+    );
   });
 });

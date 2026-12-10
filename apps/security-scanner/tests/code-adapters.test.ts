@@ -294,28 +294,45 @@ describe("SARIF normalization branches", () => {
   });
 
   test("normalizes region endLine/endColumn and url", async () => {
+    const location = {
+      physicalLocation: {
+        artifactLocation: { uri: "f.ts" },
+        region: { startLine: 1, startColumn: 2, endLine: 3, endColumn: 4 },
+      },
+    };
     const payload = {
       version: "2.1.0",
       runs: [
         {
+          // Real SARIF: helpUri lives on driver rules, not on results.
+          tool: {
+            driver: {
+              name: "betterleaks",
+              rules: [
+                { id: "r1", helpUri: "https://example.com/rule" },
+                { id: "r2", helpUri: "https://example.com/rule2" },
+              ],
+            },
+          },
           results: [
             {
               ruleId: "r1",
-              url: "https://example.com/rule",
               message: { text: "d" },
-              locations: [
-                {
-                  physicalLocation: {
-                    artifactLocation: { uri: "f.ts" },
-                    region: {
-                      startLine: 1,
-                      startColumn: 2,
-                      endLine: 3,
-                      endColumn: 4,
-                    },
-                  },
-                },
-              ],
+              locations: [location],
+            },
+            {
+              // ruleIndex fallback when ruleId does not match a rule id.
+              ruleId: "alias",
+              ruleIndex: 1,
+              message: { text: "d2" },
+              locations: [location],
+            },
+            {
+              // Raw result.url still wins over the rule helpUri.
+              ruleId: "r1",
+              url: "https://example.com/raw",
+              message: { text: "d3" },
+              locations: [location],
             },
           ],
         },
@@ -330,5 +347,7 @@ describe("SARIF normalization branches", () => {
     expect(result.findings[0]?.endLine).toBe(3);
     expect(result.findings[0]?.endColumn).toBe(4);
     expect(result.findings[0]?.url).toBe("https://example.com/rule");
+    expect(result.findings[1]?.url).toBe("https://example.com/rule2");
+    expect(result.findings[2]?.url).toBe("https://example.com/raw");
   });
 });

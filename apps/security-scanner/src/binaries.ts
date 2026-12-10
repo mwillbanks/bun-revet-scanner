@@ -1,15 +1,11 @@
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 
 function joinFor(platform: string, ...parts: string[]): string {
-  const separator = platform === "win32" ? "\\" : "/";
-  const cleaned = parts
-    .filter((part) => part.length > 0)
-    .map((part) => part.replace(/[\\/]+$/, ""));
-  return cleaned.join(separator);
+  return (platform === "win32" ? win32 : posix).join(...parts);
 }
 
 export type ArchiveFormat = "tar.gz" | "zip";
@@ -24,14 +20,11 @@ export interface BinarySpec {
 }
 
 /**
- * Identify an archive as ZIP or tar.gz. Magic bytes win over the pinned
- * spec hint (PK\x03\x04 for ZIP, 1f 8b for gzip); the hint is only a
- * fallback for archives whose leading bytes are not decisive.
+ * Identify an archive as ZIP or tar.gz from magic bytes (PK\x03\x04 for
+ * ZIP, 1f 8b for gzip). Returns undefined when the leading bytes are not
+ * decisive; the caller then falls back to the pinned spec format.
  */
-export function detectArchiveFormat(
-  bytes: Uint8Array,
-  hint?: string,
-): ArchiveFormat {
+function detectArchiveFormat(bytes: Uint8Array): ArchiveFormat | undefined {
   if (
     bytes.length >= 4 &&
     bytes[0] === 0x50 &&
@@ -43,9 +36,7 @@ export function detectArchiveFormat(
     return "zip";
   if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b)
     return "tar.gz";
-  if (hint === "zip" || hint?.includes(".zip")) return "zip";
-  if (hint === "tar.gz" || hint === "archive") return "tar.gz";
-  return "tar.gz";
+  return undefined;
 }
 
 /**
@@ -157,10 +148,7 @@ const SUPPORTED_ARCHES = new Set(["x64", "arm64"]);
  * `undefined` so callers fall back to a user-installed binary on PATH
  * instead of downloading an incompatible pinned binary.
  */
-export function platformArch(
-  platform: string,
-  arch: string,
-): string | undefined {
+function platformArch(platform: string, arch: string): string | undefined {
   if (!SUPPORTED_PLATFORMS.has(platform) || !SUPPORTED_ARCHES.has(arch))
     return undefined;
   return `${platform}-${arch}`;
@@ -175,11 +163,36 @@ function sha256Of(bytes: Buffer | Uint8Array): string {
 }
 
 /**
+ * Remove a cache path whatever it currently is. Plain `rm(..., { force })`
+ * throws EISDIR when a seeded/corrupted target or sidecar is a directory,
+ * which would make the cache unrecoverable; recursive removal handles
+ * files, directories, and missing paths alike.
+ */
+async function removeCachePath(path: string): Promise<void> {
+  await rm(path, { force: true, recursive: true });
+}
+
+/**
+ * Create a cache directory, replacing a non-directory at that path (which
+ * makes recursive mkdir throw EEXIST/ENOTDIR) so downloads can recover.
+ */
+async function ensureCacheDir(dir: string): Promise<void> {
+  try {
+    await mkdir(dir, { recursive: true });
+  } catch {
+    await removeCachePath(dir);
+    await mkdir(dir, { recursive: true });
+  }
+}
+
+/**
  * A cached archive binary cannot be hashed against the pinned *archive*
  * checksum, so downloads record a two-line sidecar next to the binary:
  * line 1 is the extracted binary's sha256, line 2 the verified archive
- * sha256 it was extracted from. Tampering with either the binary or the
- * sidecar breaks the pair.
+ * sha256 it was extracted from. The sidecar detects corruption: a
+ * deliberate tamperer who can rewrite the binary can rewrite both lines
+ * to match, so it is not protection against a local attacker with write
+ * access to the cache.
  */
 async function writeSidecar(
   target: string,
@@ -187,49 +200,77 @@ async function writeSidecar(
   archiveSha256: string,
 ): Promise<void> {
   try {
-    await Bun.write(sidecarPath(target), `${binarySha256}\n${archiveSha256}\n`);
+    const sidecar = sidecarPath(target);
+    await removeCachePath(sidecar);
+    await Bun.write(sidecar, `${binarySha256}\n${archiveSha256}\n`);
   } catch {
     /* the sidecar is best-effort integrity metadata */
   }
 }
 
-function sidecarMatches(
-  sidecar: string,
+function sidecarVerifies(
   fileSha256: string,
+  sidecarText: string | undefined,
   expectedSha256: string,
-  specSha256: string,
 ): boolean {
-  const lines = sidecar
+  if (sidecarText === undefined) return false;
+  const lines = sidecarText
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  if (lines[0] !== fileSha256) return false;
-  if (lines[1]) return lines[1] === expectedSha256;
-  // Legacy single-line sidecar (binary hash only): trust it only when the
-  // expected checksum is the pinned spec checksum.
-  return expectedSha256 === specSha256;
+  return lines[0] === fileSha256 && lines[1] === expectedSha256;
 }
 
-async function cachedBinaryVerified(
+/**
+ * Pure integrity predicate shared by the async and sync cache checks: a
+ * cached binary verifies when it hashes directly to the expected checksum,
+ * or (archive formats only) when its two-line sidecar binds its hash to
+ * the verified archive checksum.
+ */
+function verified(
+  fileSha256: string,
+  sidecarText: string | undefined,
+  spec: BinarySpec,
+  expectedSha256: string,
+): boolean {
+  return (
+    fileSha256 === expectedSha256 ||
+    (spec.format !== "raw" &&
+      sidecarVerifies(fileSha256, sidecarText, expectedSha256))
+  );
+}
+
+interface CacheInspection {
+  fileSha256: string;
+  /** True when the binary itself hashes to the expected checksum. */
+  direct: boolean;
+}
+
+/** Returns the inspection when the cached binary verifies, else undefined. */
+async function inspectCachedBinary(
   target: string,
   spec: BinarySpec,
   expectedSha256: string,
-): Promise<boolean> {
+): Promise<CacheInspection | undefined> {
   let bytes: Buffer;
   try {
     bytes = await readFile(target);
   } catch {
-    return false;
+    return undefined;
   }
   const fileSha256 = sha256Of(bytes);
-  if (fileSha256 === expectedSha256) return true;
-  if (spec.format === "raw") return false;
+  if (verified(fileSha256, undefined, spec, expectedSha256))
+    return { fileSha256, direct: fileSha256 === expectedSha256 };
+  if (spec.format === "raw") return undefined;
+  let sidecarText: string;
   try {
-    const sidecar = await readFile(sidecarPath(target), "utf8");
-    return sidecarMatches(sidecar, fileSha256, expectedSha256, spec.sha256);
+    sidecarText = await readFile(sidecarPath(target), "utf8");
   } catch {
-    return false;
+    return undefined;
   }
+  return verified(fileSha256, sidecarText, spec, expectedSha256)
+    ? { fileSha256, direct: false }
+    : undefined;
 }
 
 function cachedBinaryVerifiedSync(target: string, spec: BinarySpec): boolean {
@@ -239,21 +280,18 @@ function cachedBinaryVerifiedSync(target: string, spec: BinarySpec): boolean {
   } catch {
     return false;
   }
-  if (fileSha256 === spec.sha256) return true;
+  if (verified(fileSha256, undefined, spec, spec.sha256)) return true;
   if (spec.format === "raw") return false;
+  let sidecarText: string;
   try {
-    return sidecarMatches(
-      readFileSync(sidecarPath(target), "utf8"),
-      fileSha256,
-      spec.sha256,
-      spec.sha256,
-    );
+    sidecarText = readFileSync(sidecarPath(target), "utf8");
   } catch {
     return false;
   }
+  return verified(fileSha256, sidecarText, spec, spec.sha256);
 }
 
-export function cacheDir(
+function cacheDir(
   env: Record<string, string | undefined> = process.env,
   platform: string = process.platform,
 ): string {
@@ -311,8 +349,12 @@ async function defaultExtract(
   tool: string,
   format?: string,
 ): Promise<void> {
-  const kind = detectArchiveFormat(archive, format);
+  // Magic bytes decide when present; otherwise fall back to the pinned
+  // spec format so undecidable payloads fail in the expected extractor.
+  const kind =
+    detectArchiveFormat(archive) ?? (format === "zip" ? "zip" : "tar.gz");
   const tmp = join(destDir, `.archive-${process.pid}`);
+  await removeCachePath(tmp);
   await mkdir(tmp, { recursive: true });
   const archivePath = join(
     tmp,
@@ -373,7 +415,11 @@ async function defaultExtract(
         // `<tool>.exe` path downloadBinary/binaryPath look up.
         const destName =
           name === `${binaryName}.exe` ? `${binaryName}.exe` : binaryName;
-        await rename(full, join(destDir, destName));
+        const dest = join(destDir, destName);
+        // Renaming a file onto a directory throws EISDIR; clear any
+        // directory seeded at the destination first.
+        await removeCachePath(dest);
+        await rename(full, dest);
         return;
       }
     }
@@ -416,12 +462,23 @@ export async function downloadBinary(
     // A cache entry is only trusted after its integrity is re-established:
     // raw binaries must hash to the pinned checksum, extracted archives
     // must match the sidecar recorded when their archive verified.
-    if (await cachedBinaryVerified(target, spec, expected)) {
-      // Establish the sidecar for entries verified by direct hash so a
-      // later archive cache hit stays verifiable.
-      if (spec.format !== "raw" && !existsSync(sidecarPath(target))) {
-        const fileSha256 = sha256Of(await readFile(target));
-        await writeSidecar(target, fileSha256, expected);
+    const inspection = await inspectCachedBinary(target, spec, expected);
+    if (inspection) {
+      // Establish/repair the sidecar only when a directly verified entry
+      // has a missing or unverifiable sidecar, so a later archive cache
+      // hit stays verifiable without re-hashing/re-writing on every hit.
+      // writeSidecar removes the old sidecar first, so a directory planted
+      // there is replaced instead of leaving the entry unverifiable.
+      if (spec.format !== "raw" && inspection.direct) {
+        let sidecarText: string | undefined;
+        try {
+          sidecarText = await readFile(sidecarPath(target), "utf8");
+        } catch {
+          sidecarText = undefined;
+        }
+        if (!sidecarVerifies(inspection.fileSha256, sidecarText, expected)) {
+          await writeSidecar(target, inspection.fileSha256, expected);
+        }
       }
       try {
         chmodSync(target, 0o755);
@@ -431,9 +488,10 @@ export async function downloadBinary(
       return target;
     }
     // Tampered, truncated, or otherwise unverifiable: discard it and
-    // re-download exactly once below. Never execute it.
-    await rm(target, { force: true });
-    await rm(sidecarPath(target), { force: true });
+    // re-download exactly once below. Never execute it. Recursive removal
+    // also clears a directory seeded at the target or sidecar path.
+    await removeCachePath(target);
+    await removeCachePath(sidecarPath(target));
   }
   const fetcher = options.fetch ?? ((url: string) => fetch(url));
   const response = await fetcher(spec.url);
@@ -445,8 +503,9 @@ export async function downloadBinary(
     throw new Error(
       `Checksum mismatch for ${tool} ${spec.version}: expected ${expected.slice(0, 12)}..., got ${sha.slice(0, 12)}...`,
     );
-  await mkdir(dir, { recursive: true });
+  await ensureCacheDir(dir);
   if (spec.format === "raw") {
+    await removeCachePath(target);
     await Bun.write(target, archive);
   } else {
     const extract = options.extract ?? defaultExtract;
@@ -459,7 +518,7 @@ export async function downloadBinary(
   // the verification; the sidecar binds the extracted bytes to it.
   const landedSha256 = sha256Of(await readFile(target));
   if (spec.format === "raw" && landedSha256 !== expected) {
-    await rm(target, { force: true });
+    await removeCachePath(target);
     throw new Error(
       `Checksum mismatch for ${tool} ${spec.version}: cached binary failed verification after download`,
     );

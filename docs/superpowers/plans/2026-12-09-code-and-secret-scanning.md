@@ -130,8 +130,10 @@ export interface SecretScanningConfig {
   adapters: { betterleaks?: ProviderConfig; kingfisher?: ProviderConfig; trufflehog?: ProviderConfig; custom: CustomProviderConfig[] };
 }
 export interface CodeScanningConfig { ... } // same for code_scanning with opengrep/semgrep/bearer/codex-security
-export const DEFAULT_SECRET_SCANNING: SecretScanningConfig = { ... }; // same shape, betterleaks default adapter
-export const DEFAULT_CODE_SCANNING: CodeScanningConfig = { ... }; // same shape, opengrep default adapter
+// No standalone DEFAULT_SECRET_SCANNING / DEFAULT_CODE_SCANNING exports exist;
+// the defaults live on DEFAULT_CONFIG (config.ts):
+//   DEFAULT_CONFIG.secret_scanning: SecretScanningConfig // betterleaks default adapter
+//   DEFAULT_CONFIG.code_scanning: CodeScanningConfig     // opengrep default adapter
 export function codeScanningConfig(config: ScannerConfig, kind: "secrets"): SecretScanningConfig;
 export function codeScanningConfig(config: ScannerConfig, kind: "code"): CodeScanningConfig;
 ```
@@ -146,7 +148,7 @@ export function codeScanningConfig(config: ScannerConfig, kind: "code"): CodeSca
   `opengrep|semgrep|bearer|codex-security`.
 - A `kind`-aware `enabledCodeAdapters(config, kind)` helper.
 
-**Tests (RED first):** `tests/config.test.ts` additions — defaults from `DEFAULT_SECRET_SCANNING` / `DEFAULT_CODE_SCANNING`;
+**Tests (RED first):** `tests/config.test.ts` additions — defaults from `DEFAULT_CONFIG.secret_scanning` / `DEFAULT_CONFIG.code_scanning`;
 TOML with `[secret_scanning]` + `[[secret_scanning.adapters.custom]]` parses correctly; invalid
 stage references throw; duplicate custom names throw; custom module path resolution; `codeScanningConfig`
 returns the right section per kind.
@@ -344,8 +346,12 @@ verify `Finding[]` → normalized `CodeScanFinding[]` + SARIF + JSON document; c
   consuming repo), a guarded fetch of the `base` ref/history for shallow checkouts, then the
   action-path CLI (`bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" scan ...`) run
   from `$GITHUB_WORKSPACE`. All inputs reach the shell only through the step `env:` block
-  (quoted `"$INPUT_KIND"` etc.); add `--download-binaries` when that input is true (default),
-  `--changed` when base is set, and `--no-fail-on-findings` when fail-on-findings is not true.
+  (quoted `"$INPUT_KIND"` etc.); add `--download-binaries` when that input is true (default)
+  and the config is absent or mentions a default adapter (`betterleaks|opengrep`) — the CLI
+  downloads by kind regardless of enabled adapters, so skip the flag when only
+  alternative/custom adapters are enabled — `--changed` when base is set (normalizing
+  `refs/heads/<branch>` to `<branch>`/`origin/<branch>`/`FETCH_HEAD` after fetching), and
+  `--no-fail-on-findings` when fail-on-findings is not true.
   SARIF upload left to the consumer's workflow.
 - README/docs: new `scan`/`hook` sections, `[secret_scanning]`/`[code_scanning]` config docs,
   SARIF output docs, hook docs, action usage.
@@ -385,5 +391,7 @@ fixture repo (skip if binary missing); changed-files mode against a fixture repo
   PATH.
 - `scan --kind deps` output is JSON/SARIF from the same `Finding[]` shape as the dependency
   scanner; severity mapping is the same as `findingsToAdvisories`.
-- The `action.yml` uses `--output $GITHUB_WORKSPACE/revet-results.sarif`; the SARIF upload step
-  is the consumer's workflow's job.
+- The `action.yml` uses `--output $GITHUB_WORKSPACE/revet-results.sarif` for every format: that
+  file holds SARIF with the default `sarif` format (and with `both`), or a JSON document with
+  `format: json`. The SARIF upload step (for the `sarif`/`both` formats) is the consumer's
+  workflow's job.

@@ -241,18 +241,32 @@ The action bundles: checkout, Bun setup, `bun install --ignore-scripts` of the a
 under `$GITHUB_ACTION_PATH`, a guarded fetch of the `base` ref/history (so `base: main` resolves
 from a shallow checkout), and the scan run from `$GITHUB_WORKSPACE` via the action-path CLI. The
 SARIF upload step (e.g. `github/codeql-action/upload-sarif`) is **left to the consumer's
-workflow** — the action emits the SARIF file and the consumer's workflow uploads it. The action
+workflow** — the action emits the selected output to `revet-results.sarif` (SARIF with the
+default `sarif` format and with `both`; a JSON document with `format: json`), and the consumer's
+workflow uploads the SARIF file when the format produces one. The action
 ships with relevant config (e.g. a minimal `revet-scanner.toml` snippet in the action's docs)
 so it's installable on a repo.
 
 ### Pre-commit / pre-push hooks
 
-`bun-revet-scanner hook install` installs only the selected mode (default `pre-commit`); pass
-`--mode pre-push` for the push hook, `--kind code` for a code-scanning hook, or run both
-invocations to install both hooks. Each writes a `.git/hooks/<mode>` that runs:
+`bun-revet-scanner hook install` installs only the selected mode (default `pre-commit`) and
+requires `--kind` (`secrets` or `code`); pass `--mode pre-push` for the push hook, `--kind code`
+for a code-scanning hook, or run both invocations to install both hooks:
 
 ```sh
-bun-revet-scanner scan --kind secrets --changed <base> --format json
+bun-revet-scanner hook install --kind secrets --mode pre-commit
+bun-revet-scanner hook install --kind secrets --mode pre-push
+```
+
+Each writes a `.git/hooks/<mode>` that runs a mode-specific scan — pre-commit scans the staged
+files with `--staged`, while pre-push scans files changed since the push target with
+`--changed <remoteref>` (`<remoteref>` is the remote ref/sha Git passes on pre-push stdin):
+
+```sh
+# pre-commit (.git/hooks/pre-commit)
+bun-revet-scanner scan --kind secrets --staged
+# pre-push (.git/hooks/pre-push)
+bun-revet-scanner scan --kind secrets --changed <remoteref>
 ```
 
 For pre-commit, changed-files = staged files (`git diff --cached --name-only`); for pre-push,
