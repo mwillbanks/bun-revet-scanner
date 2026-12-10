@@ -1,0 +1,20 @@
+AGENTS.md
+  h_0d88d2d82561a7 21-24
+CHANGELOG.md
+  h_0d88d2d82561a7 11-12
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 12-17
+apps/security-scanner/skills/configure-revet/SKILL.md
+  h_0d88d2d82561a7 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7fce6b2b06ff26ab272691c44885eb71c79bfe665b3464362de543d45ea06c4f",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
