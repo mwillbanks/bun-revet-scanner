@@ -1,0 +1,56 @@
+apps/security-scanner/src/binaries.ts
+  h_0d88d2d82561a7 20,36,44,52,60,68,76,83,85-86,91,93-94,99,101-102,107,109-110,115,117-118,123-125,137-143,145-155,188-191,237-238,255-262
+apps/security-scanner/src/cli.ts
+  h_0d88d2d82561a7 14,35-40,667-671,681-682,740-748,757-763,771-775,791-807,816-817,821-822,826-827
+apps/security-scanner/src/code-adapter.ts
+  h_0d88d2d82561a7 2,50-51
+apps/security-scanner/src/code-adapters/betterleaks.ts
+  h_0d88d2d82561a7 17-21,43-47
+apps/security-scanner/src/code-adapters/opengrep.ts
+  h_0d88d2d82561a7 7,14-18,29-30,44-48
+apps/security-scanner/src/code-adapters/shared.ts
+  h_0d88d2d82561a7 25,52,57-58,61-63,70-72,76-78
+apps/security-scanner/src/code-scan.ts
+  h_0d88d2d82561a7 116-118,121-127,146,150,175-177,263-267,296-298,325,328-329,336,340-351
+apps/security-scanner/src/config.ts
+  h_0d88d2d82561a7 49-53,336-340,346-348,389,392-395,442-444,797-800
+apps/security-scanner/src/hook.ts
+  h_0d88d2d82561a7 1-8,63-67,86-90,95
+apps/security-scanner/src/sarif.ts
+  h_0d88d2d82561a7 66-69
+apps/security-scanner/tests/binaries.integration.test.ts
+  h_0d88d2d82561a7 1-73
+apps/security-scanner/tests/binaries.test.ts
+  h_0d88d2d82561a7 6,31-33,86-88,120-239
+apps/security-scanner/tests/cli-scan.test.ts
+  h_0d88d2d82561a7 67-190
+apps/security-scanner/tests/code-adapters.test.ts
+  h_0d88d2d82561a7 52,58-62,80-84,113-117,124-128,177-257
+apps/security-scanner/tests/code-scan-extra.test.ts
+  h_0d88d2d82561a7 1-377
+apps/security-scanner/tests/code-scan.integration.test.ts
+  h_0d88d2d82561a7 17-18,50-52
+apps/security-scanner/tests/code-scan.test.ts
+  h_0d88d2d82561a7 12-17,52-63,95-99,101-118,134-139,148-161,163-164,177-182,192-205,207-208,220-225,234-246,258-263,268-281,283-284,320-325,336-342,351-356,367-372
+apps/security-scanner/tests/deps-scan.test.ts
+  h_0d88d2d82561a7 2,16-17,60,78-87,101-107
+apps/security-scanner/tests/hook.test.ts
+  h_0d88d2d82561a7 74-77
+apps/security-scanner/tests/sarif.test.ts
+  h_0d88d2d82561a7 2,6-30,53-56,70-73,83
+docs/superpowers/plans/2026-12-09-code-and-secret-scanning.md
+  h_0d88d2d82561a7 27,41,61-62,64-73,76-78,81-83,88-91,94-98,101-104,264-277,303-307,328
+docs/superpowers/specs/2026-12-09-code-and-secret-scanning-design.md
+  h_0d88d2d82561a7 81-84,95,101-102,106-110,208-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f9a1aff337fd89fe0e6a2cffd04e78176379a973bc1fac11dd3b280794f63906",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
