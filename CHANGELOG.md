@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Features
 
 - Document `--staged` index scanning in the shipped `configure-revet` skill, correcting the

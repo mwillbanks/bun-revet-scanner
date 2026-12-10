@@ -3,7 +3,7 @@ name: configure-revet
 description: Configure Bun Revet Scanner during installation, choose adapter coverage, or update an existing scanner policy safely.
 metadata:
   library: "@mwillbanks/bun-revet-scanner"
-  library_version: "0.1.0" # x-release-please-version
+  library_version: "0.2.0" # x-release-please-version
 ---
 
 # Configure Bun Revet Scanner
