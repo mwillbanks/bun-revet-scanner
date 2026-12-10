@@ -335,6 +335,11 @@ function kindProvider(value: unknown, custom = false): ProviderConfig {
 
 function parseKindScanning(
   provided: unknown,
+  kind: "secrets",
+): SecretScanningConfig;
+function parseKindScanning(provided: unknown, kind: "code"): CodeScanningConfig;
+function parseKindScanning(
+  provided: unknown,
   kind: "secrets" | "code",
 ): KindScanningConfig {
   const defaults =
@@ -434,7 +439,9 @@ function parseKindScanning(
     adapters: { ...adapters, custom },
   };
   const names = [
-    ...allowedAdapters.filter((name) => adapters[name].enabled),
+    ...allowedAdapters
+      .filter((name) => adapters[name]?.enabled)
+      .map((name) => name),
     ...custom.filter((item) => item.enabled).map((item) => item.name),
   ];
   const customNames = custom.map((item) => item.name);

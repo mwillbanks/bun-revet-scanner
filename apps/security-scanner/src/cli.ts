@@ -33,7 +33,6 @@ import {
 } from "./code-scan.ts";
 import { downloadBinary, PINNED_BINARIES } from "./binaries.ts";
 import {
-  hookScript,
   installHook,
   uninstallHook,
   type HookKind,
@@ -742,7 +741,7 @@ async function runScan(args: string[], root: string): Promise<number> {
         kind as CodeScanKind,
         {
           repoRoot: root,
-          files,
+          ...(files ? { files } : {}),
           signal: new AbortController().signal,
         },
         config,
@@ -760,7 +759,7 @@ async function runScan(args: string[], root: string): Promise<number> {
       isAgent,
       isCI,
       interactive,
-      output: values.output as string | undefined,
+      ...(values.output ? { output: values.output as string } : {}),
     },
     format,
   );
@@ -787,16 +786,23 @@ async function runScan(args: string[], root: string): Promise<number> {
 }
 
 async function runHook(args: string[], root: string): Promise<number> {
-  const { values } = parseArgs({
-    args,
-    allowPositionals: false,
-    options: {
-      kind: { type: "string" },
-      mode: { type: "string", default: "pre-commit" },
-      help: { type: "boolean", short: "h" },
-    },
-  });
-  const [sub] = args.filter((arg) => !arg.startsWith("--"));
+  let values: Record<string, unknown>;
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        kind: { type: "string" },
+        mode: { type: "string", default: "pre-commit" },
+        help: { type: "boolean", short: "h" },
+      },
+    }));
+  } catch {
+    console.error(hookUsage);
+    return 2;
+  }
+  const [sub] = positionals;
   if (values.help || sub === "help") {
     console.log(hookUsage);
     return 0;
@@ -805,16 +811,18 @@ async function runHook(args: string[], root: string): Promise<number> {
     console.error(hookUsage);
     return 2;
   }
-  if (!values.kind || !["secrets", "code"].includes(values.kind)) {
+  const kindArg = values.kind as string | undefined;
+  if (!kindArg || !["secrets", "code"].includes(kindArg)) {
     console.error(hookUsage);
     return 2;
   }
-  if (!["pre-commit", "pre-push"].includes(values.mode ?? "pre-commit")) {
+  const modeArg = (values.mode as string | undefined) ?? "pre-commit";
+  if (!["pre-commit", "pre-push"].includes(modeArg)) {
     console.error(hookUsage);
     return 2;
   }
-  const mode = (values.mode ?? "pre-commit") as HookMode;
-  const kind = values.kind as HookKind;
+  const mode = modeArg as HookMode;
+  const kind = kindArg as HookKind;
   try {
     if (sub === "install") {
       const path = installHook(root, kind, mode);

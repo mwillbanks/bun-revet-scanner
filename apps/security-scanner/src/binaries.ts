@@ -17,6 +17,7 @@ export interface BinarySpec {
   version: string;
   url: string;
   sha256: string;
+  format: "archive" | "raw";
 }
 
 /**
@@ -32,6 +33,7 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_x64.tar.gz",
       sha256:
         "c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e",
+      format: "archive",
     },
     "linux-arm64": {
       tool: "betterleaks",
@@ -39,6 +41,7 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_arm64.tar.gz",
       sha256:
         "62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf",
+      format: "archive",
     },
     "darwin-x64": {
       tool: "betterleaks",
@@ -46,6 +49,7 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_darwin_x64.tar.gz",
       sha256:
         "1ae2e3885d161918d8ad2e911e205e73f0d9ffba52c85b38126586c52d355ef4",
+      format: "archive",
     },
     "darwin-arm64": {
       tool: "betterleaks",
@@ -53,6 +57,7 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_darwin_arm64.tar.gz",
       sha256:
         "ca91eb3b006f15478411f235b5e2712fb15cea74f6701ebadc2364efe0af1403",
+      format: "archive",
     },
     "win32-x64": {
       tool: "betterleaks",
@@ -60,6 +65,7 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_windows_x64.zip",
       sha256:
         "53d4b37635a999992fb8e1d79f8215279315cbb3b4139314289b69407e79143d",
+      format: "archive",
     },
     "win32-arm64": {
       tool: "betterleaks",
@@ -67,43 +73,49 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_windows_arm64.zip",
       sha256:
         "f93d26dfc7b939f967c74e3f908b44faec1b1cb6ffb29c75c0a1d7e713ab8f70",
+      format: "archive",
     },
   },
   opengrep: {
     "linux-x64": {
       tool: "opengrep",
       version: "1.33.1",
-      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep-core_linux_x86.tar.gz",
+      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep_manylinux_x86",
       sha256:
-        "1a78593c369cd58a8545a1dfb2ce548139f028a1af4ea7d08bc5ce8385cde243",
+        "46e8133cc490f9f50518061590ce2f6be5a08afaeda034471c0ceda4b3899808",
+      format: "raw",
     },
     "linux-arm64": {
       tool: "opengrep",
       version: "1.33.1",
-      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep-core_linux_aarch64.tar.gz",
+      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep_manylinux_aarch64",
       sha256:
-        "ddf75d465d9f1571fa43b9b43291826d60c59789bb2409b45e0a98a23df8479a",
+        "d1433f63a90b8bc0b6ad4b498a13b372b856ce9a754a43484ba4920fe2d76dcf",
+      format: "raw",
     },
     "darwin-x64": {
       tool: "opengrep",
       version: "1.33.1",
-      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep-core_osx_x86.tar.gz",
+      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep_osx_x86",
       sha256:
-        "f590e905886794f1c20643a4d80bc9e094ef4454e5e4481bcda1031776d902bb",
+        "c3bd18e0d898d44e28419d95dad57c8928bb46ab32889a0ee1f72a87ad9627af",
+      format: "raw",
     },
     "darwin-arm64": {
       tool: "opengrep",
       version: "1.33.1",
-      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep-core_osx_aarch64.tar.gz",
+      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep_osx_arm64",
       sha256:
-        "cce019aba35ba0c79f74b22fc9e2f8562ca651d76d5a04d7dcc440f967e45930",
+        "a17c1881bb40e3214266a7a291cf4f2ae3bc56c1715628b5712d2ec816bc3e2d",
+      format: "raw",
     },
     "win32-x64": {
       tool: "opengrep",
       version: "1.33.1",
-      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep-core_windows_x86.zip",
+      url: "https://github.com/opengrep/opengrep/releases/download/v1.33.1/opengrep_windows_x86.exe",
       sha256:
-        "5cd512bcd688e9cb1fe5203b742cbdeca05d144f807e4785815b782315169a83",
+        "132e606e071bdd3928286fddc893198a6106a90820d46e21197e0ace1a23e0c1",
+      format: "raw",
     },
   },
 };
@@ -240,10 +252,14 @@ export async function downloadBinary(
       `Checksum mismatch for ${tool} ${spec.version}: expected ${expected.slice(0, 12)}..., got ${sha.slice(0, 12)}...`,
     );
   await mkdir(dir, { recursive: true });
-  const extract = options.extract ?? defaultExtract;
-  await extract(archive, dir, tool);
-  if (!existsSync(target))
-    throw new Error(`Binary ${tool} not found after extraction`);
+  if (spec.format === "raw") {
+    await Bun.write(target, archive);
+  } else {
+    const extract = options.extract ?? defaultExtract;
+    await extract(archive, dir, tool);
+    if (!existsSync(target))
+      throw new Error(`Binary ${tool} not found after extraction`);
+  }
   try {
     chmodSync(target, 0o755);
   } catch {

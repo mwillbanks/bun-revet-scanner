@@ -3,8 +3,6 @@ import {
   normalizeSeverity,
   type CodeScanContext,
   type CodeScanFinding,
-  type CodeScanInput,
-  type CodeScanResult,
 } from "../code-adapter.ts";
 
 export function resolveBinary(tool: string): string {
@@ -24,7 +22,7 @@ function defaultSpawnFor(tool: string) {
   ): Promise<{ stdout: string; stderr: string; exitCode: number }> => {
     const resolved = [resolveBinary(tool), ...argv.slice(1)];
     const proc = Bun.spawn(resolved, {
-      cwd: input.cwd,
+      ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
       stdout: "pipe",
       stderr: "pipe",
       ...(input.signal ? { signal: input.signal } : {}),
@@ -60,7 +58,9 @@ export function normalizeSarif(
       typeof raw?.level === "string" ? raw.level.toLowerCase() : undefined;
     const severity =
       (level ? LEVEL_TO_SEVERITY[level] : undefined) ??
-      normalizeSeverity(raw?.properties?.severity) ??
+      (typeof raw?.properties?.severity === "string"
+        ? normalizeSeverity(raw.properties.severity)
+        : undefined) ??
       defaultSeverity;
     return {
       tool,
@@ -99,18 +99,6 @@ export function parseSarif(
   }
 }
 
-export function buildArgv(
-  binary: string,
-  args: string[],
-  input: CodeScanInput,
-  options: Record<string, unknown>,
-): string[] {
-  const argv = [binary, ...args];
-  const files = input.files ?? [];
-  if (files.length) argv.push(...files);
-  return argv;
-}
-
 export function ctxSpawn(
   context: CodeScanContext,
   tool: string,
@@ -120,12 +108,4 @@ export function ctxSpawn(
 ) => Promise<{ stdout: string; stderr: string; exitCode: number }> {
   if (context.spawn) return context.spawn;
   return defaultSpawnFor(tool);
-}
-
-export function result(
-  findings: CodeScanFinding[],
-  sarif: unknown,
-  complete: boolean,
-): CodeScanResult {
-  return { findings, sarif, complete };
 }

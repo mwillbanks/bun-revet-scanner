@@ -9,7 +9,6 @@ import type {
 import {
   codeScanningConfig,
   enabledCodeAdapters,
-  type KindScanningConfig,
   type ScannerConfig,
 } from "./config.ts";
 
@@ -119,11 +118,13 @@ export async function scanCode(
       );
       const adapter = await loadAdapter(name, kind, custom?.module);
       const provider =
-        name === "custom"
-          ? custom
-          : (kindConfig.adapters as Record<string, { timeout_ms: number }>)[
-              name
-            ];
+        custom ??
+        (
+          kindConfig.adapters as unknown as Record<
+            string,
+            { timeout_ms: number } | undefined
+          >
+        )[name];
       const timeoutMs =
         (provider as { timeout_ms?: number } | undefined)?.timeout_ms ?? 10000;
       return { name, adapter, timeoutMs };
@@ -142,11 +143,11 @@ export async function scanCode(
       const result = await runner.adapter.scan(
         {
           repoRoot: input.repoRoot,
-          files: input.files,
+          ...(input.files ? { files: input.files } : {}),
           signal: abort.signal,
           ...(input.spawn ? { spawn: input.spawn } : {}),
         },
-        { options: {}, spawn: input.spawn },
+        input.spawn ? { options: {}, spawn: input.spawn } : { options: {} },
         abort.signal,
       );
       perAdapterFindings.set(name, result.findings);
@@ -321,17 +322,18 @@ export async function scanDeps(
     },
   });
   const coverageFailure = advisories.some((advisory) =>
-    advisory.description.includes("required provider coverage"),
+    (advisory.description ?? "").includes("required provider coverage"),
   );
   const findings: CodeScanFinding[] = advisories.map((advisory) => {
-    const id = advisory.description.split(":")[0]?.trim() || "advisory";
+    const description = advisory.description ?? "";
+    const id = description.split(":")[0]?.trim() || "advisory";
     const fatal = advisory.level === "fatal";
     return {
       tool: "deps",
       ruleId: id,
       severity: fatal ? "critical" : "medium",
       file: advisory.package,
-      description: advisory.description,
+      description,
       ...(advisory.url ? { url: advisory.url } : {}),
     };
   });
@@ -339,7 +341,6 @@ export async function scanDeps(
     name: "deps",
     version: "1.0.0",
   });
-  const fatal = new Set(config.policy.fatal_severities);
   const failOnFindings = advisories.some(
     (advisory) => advisory.level === "fatal",
   );

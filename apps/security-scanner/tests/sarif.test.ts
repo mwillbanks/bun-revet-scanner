@@ -1,21 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import type { CodeScanFinding } from "../src/code-adapter.ts";
+import type { CodeScanFinding, CodeSeverity } from "../src/code-adapter.ts";
 import { findingsToSarifResult } from "../src/sarif.ts";
 
 const finding = (
-  overrides: Partial<CodeScanFinding> = {},
-): CodeScanFinding => ({
-  tool: "betterleaks",
-  ruleId: "betterleaks:generic-api-key",
-  severity: "high",
-  file: "src/foo.ts",
-  line: 12,
-  column: 3,
-  endLine: 12,
-  endColumn: 40,
-  description: "Generic API key detected",
-  ...overrides,
-});
+  overrides: Omit<Partial<CodeScanFinding>, "severity"> & {
+    severity?: CodeSeverity | undefined;
+  } = {},
+): CodeScanFinding => {
+  const { severity, ...rest } = overrides;
+  const hasSeverity = Object.hasOwn(overrides, "severity");
+  const base: CodeScanFinding = {
+    tool: "betterleaks",
+    ruleId: "betterleaks:generic-api-key",
+    file: "src/foo.ts",
+    line: 12,
+    column: 3,
+    endLine: 12,
+    endColumn: 40,
+    description: "Generic API key detected",
+    ...rest,
+  };
+  if (hasSeverity) {
+    if (severity === undefined) delete base.severity;
+    else base.severity = severity;
+  } else {
+    base.severity = "high";
+  }
+  return base;
+};
 
 describe("findingsToSarifResult", () => {
   test("builds a SARIF 2.1.0 document with tool metadata and one result per finding", () => {

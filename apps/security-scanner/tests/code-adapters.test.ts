@@ -49,7 +49,7 @@ function spawnWith(payload: unknown, exitCode = 0) {
 const baseInput = { repoRoot: "/repo", signal: new AbortController().signal };
 
 function ctx(spawn: CodeScanContext["spawn"]): CodeScanContext {
-  return { options: {}, spawn };
+  return spawn ? { options: {}, spawn } : { options: {} };
 }
 
 describe("betterleaks adapter", () => {
@@ -172,5 +172,86 @@ describe("opengrep adapter", () => {
     const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
     expect(result.complete).toBe(false);
     expect(result.findings).toEqual([]);
+  });
+});
+
+describe("SARIF normalization branches", () => {
+  test("maps a SARIF level to severity, falls back to properties.severity, then default", async () => {
+    const payload = {
+      version: "2.1.0",
+      runs: [
+        {
+          results: [
+            {
+              ruleId: "r1",
+              level: "error",
+              message: { text: "a" },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "f.ts" } } },
+              ],
+            },
+            {
+              ruleId: "r2",
+              properties: { severity: "critical" },
+              message: { text: "b" },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "f.ts" } } },
+              ],
+            },
+            {
+              ruleId: "r3",
+              message: { text: "c" },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "f.ts" } } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const { spawn } = spawnWith(payload);
+    const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
+    expect(result.findings[0]?.severity).toBe("high");
+    expect(result.findings[1]?.severity).toBe("critical");
+    expect(result.findings[2]?.severity).toBe("high");
+  });
+
+  test("normalizes region endLine/endColumn and url", async () => {
+    const payload = {
+      version: "2.1.0",
+      runs: [
+        {
+          results: [
+            {
+              ruleId: "r1",
+              url: "https://example.com/rule",
+              message: { text: "d" },
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: "f.ts" },
+                    region: {
+                      startLine: 1,
+                      startColumn: 2,
+                      endLine: 3,
+                      endColumn: 4,
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const { spawn } = spawnWith(payload);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
+    expect(result.findings[0]?.endLine).toBe(3);
+    expect(result.findings[0]?.endColumn).toBe(4);
+    expect(result.findings[0]?.url).toBe("https://example.com/rule");
   });
 });

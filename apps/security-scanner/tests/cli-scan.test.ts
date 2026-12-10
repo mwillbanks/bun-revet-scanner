@@ -64,3 +64,127 @@ describe("scan subcommand", () => {
     expect(code).not.toBe(2);
   });
 });
+
+describe("scan subcommand edge cases", () => {
+  test("--help prints usage and exits 0", async () => {
+    const root = project();
+    const code = await main(["scan", "--help"], root);
+    expect(code).toBe(0);
+  });
+
+  test("invalid --format is a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "secrets", "--format", "xml"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("--changed and --files together are a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "secrets", "--changed", "main", "--files", "a.ts"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("--files with the deps kind is a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "deps", "--files", "a.ts"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("hook install/uninstall round trip", async () => {
+    const root = project();
+    const install = await main(
+      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
+      root,
+    );
+    expect(install).toBe(0);
+    const uninstall = await main(
+      ["hook", "uninstall", "--kind", "secrets", "--mode", "pre-commit"],
+      root,
+    );
+    expect(uninstall).toBe(0);
+  });
+
+  test("hook with unknown subcommand is a usage error", async () => {
+    const root = project();
+    const code = await main(["hook", "nope", "--kind", "secrets"], root);
+    expect(code).toBe(2);
+  });
+
+  test("hook with unknown kind is a usage error", async () => {
+    const root = project();
+    const code = await main(["hook", "install", "--kind", "deps"], root);
+    expect(code).toBe(2);
+  });
+
+  test("hook with unknown mode is a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["hook", "install", "--kind", "code", "--mode", "post-merge"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("hook install with a non-revet existing hook exits 1", async () => {
+    const root = project();
+    const { mkdirSync, writeFileSync, chmodSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const hooksDir = join(root, ".git", "hooks");
+    mkdirSync(hooksDir, { recursive: true });
+    const path = join(hooksDir, "pre-commit");
+    writeFileSync(path, "#!/bin/sh\necho mine\n");
+    chmodSync(path, 0o755);
+    const code = await main(
+      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
+      root,
+    );
+    expect(code).toBe(1);
+  });
+});
+
+describe("scan subcommand more paths", () => {
+  test("--changed with a non-repo root exits 1", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "secrets", "--changed", "main"],
+      root,
+    );
+    expect(code).toBe(1);
+  });
+
+  test("--download-binaries with the deps kind proceeds without tools", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "deps", "--download-binaries"],
+      root,
+    );
+    expect(code).not.toBe(2);
+  });
+
+  test("deps with a missing lockfile exits 1", async () => {
+    const root = project();
+    const code = await main(["scan", "--kind", "deps"], root);
+    expect(code).toBe(1);
+  });
+
+  test("hook --help prints usage and exits 0", async () => {
+    const root = project();
+    const code = await main(["hook", "--help"], root);
+    expect(code).toBe(0);
+  });
+
+  test("hook help subcommand exits 0", async () => {
+    const root = project();
+    const code = await main(["hook", "help"], root);
+    expect(code).toBe(0);
+  });
+});
