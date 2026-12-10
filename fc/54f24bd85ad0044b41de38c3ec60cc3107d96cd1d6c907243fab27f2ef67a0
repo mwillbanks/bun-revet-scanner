@@ -1,0 +1,14 @@
+scripts/verify-codecov-reports.ts
+  h_0d88d2d82561a7 2,12,14,19-23,25-27,32,41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc54f24bd85ad0044b41de38c3ec60cc3107d96cd1d6c907243fab27f2ef67a0",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
