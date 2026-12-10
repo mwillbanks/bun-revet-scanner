@@ -38,11 +38,21 @@ jobs:
         with:
           ref: ${{ steps.candidate.outputs.branch }}
           fetch-depth: 1
+      # The candidate branch may predate the curate mode, so run the script
+      # from main overlaid onto the candidate checkout, then restore it.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          path: .release-tools
+          fetch-depth: 1
       - uses: oven-sh/setup-bun@v2.2.0
         with:
           bun-version: 1.4.5
       - name: Replace Unreleased placeholders with the candidate version
-        run: bun scripts/release-notes.ts curate
+        run: |
+          cp .release-tools/scripts/release-notes.ts scripts/release-notes.ts
+          bun scripts/release-notes.ts curate
+          git checkout HEAD -- scripts/release-notes.ts
       - name: Commit curation to the candidate branch
         env:
           GH_TOKEN: ${{ github.token }}
