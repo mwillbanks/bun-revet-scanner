@@ -25,13 +25,13 @@ Every change PR records its entry in the same PR:
 - Keep squash-merge PR titles conventional (`feat:`, `fix:`, `ci:`, …). A free-text title
   makes Release Please propose the wrong version bump.
 
-On the release candidate PR, the `Release Notes` workflow (`release-curate.yml`) replaces the
-`[Unreleased]` placeholders in `CHANGELOG.md` and the docs release notes with the candidate
-`## [X.Y.Z] - YYYY-MM-DD` heading, keeping a fresh empty `[Unreleased]`, and pushes that
-curation commit to the candidate branch. Review the curated entries and date, and run
-`bun scripts/release-notes.ts check` (also part of `bun run verify`). If the workflow did not
-run, dispatch it with the candidate PR number. Merging the candidate is the approval gate.
-Release Please then creates
+The release workflow generates the candidate PR through a Release Please plugin
+(`scripts/create-release-pr.ts`) that stamps the `[Unreleased]` placeholders in
+`CHANGELOG.md` and the docs release notes with the candidate `## [X.Y.Z] - YYYY-MM-DD`
+heading (keeping a fresh empty `[Unreleased]`) inside the Release Please commit itself, so
+the candidate needs no follow-up curation commits. Review the stamped entries and date, and
+run `bun scripts/release-notes.ts check` (also part of `bun run verify`). Merging the
+candidate is the approval gate. Release Please then creates
 the tag and a draft GitHub release; the workflow renders the reviewed notes from the tag,
 validates the tagged source, packs and qualifies the exact archive, publishes it through
 npm trusted publishing with provenance, and only then publishes the GitHub release.
