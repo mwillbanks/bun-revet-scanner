@@ -1,0 +1,45 @@
+.github/workflows/release.yml
+  s_92577ae741f711::t_e9eee6dc14806f 24,46-73
+AGENTS.md
+  s_782dfba9e7e2ac::t_9d043ac76a42be 37-43
+CONTRIBUTING.md
+  s_782dfba9e7e2ac::t_4cdec6a3aa7e2c 28-34
+bun.lock
+  s_782dfba9e7e2ac::t_c6639c3b0d8b39 11,28-30,32-47,50-73,118-119,122-151,156-299,302-367,369-412
+package.json
+  s_782dfba9e7e2ac::t_e031492f1fc29b 22-28,32-33
+release-please-config.json
+  s_782dfba9e7e2ac::t_b8b6d95c17901f 7
+scripts/create-release-pr.test.ts
+  s_92577ae741f711::t_f010264812293f 1-39
+scripts/create-release-pr.ts
+  s_92577ae741f711::t_4e384a47a23c81 1-119
+scripts/release-notes.test.ts
+  s_92577ae741f711::t_71e4ce9c701909 2
+scripts/release-notes.ts
+  s_92577ae741f711::t_67388bb3636914 123,204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "634ef6633a266dc2edf3772e10a4df994b68a0e89ed1f3935e5587075ed6b703",
+  "prompts": {},
+  "sessions": {
+    "s_782dfba9e7e2ac": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26166-ff21-71f1-b0e0-2730e125db6c",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_92577ae741f711": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26187-6c75-7ba1-a6a5-287385f78269",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
