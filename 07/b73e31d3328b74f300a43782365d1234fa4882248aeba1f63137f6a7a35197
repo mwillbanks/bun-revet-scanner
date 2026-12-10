@@ -1,0 +1,33 @@
+apps/security-scanner/src/cli.ts
+  s_9a9e156e2e4a05::t_9dd0c3fbabdaa3 744,762,789-805,814-815,819-820,824-825
+apps/security-scanner/src/code-adapters/shared.ts
+  s_931dda73331516::t_d7b123003b089f 25,61-63
+apps/security-scanner/src/code-scan.ts
+  s_9a9e156e2e4a05::t_ecfc08f54ddb6e 121-127,146,150,325,328-329,336
+apps/security-scanner/tests/deps-scan.test.ts
+  s_9a9e156e2e4a05::t_19e2f68216cdb4 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "07b73e31d3328b74f300a43782365d1234fa4882248aeba1f63137f6a7a35197",
+  "prompts": {},
+  "sessions": {
+    "s_931dda73331516": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "76d6b17d-ad5f-4f1f-9902-e140e56d3a90",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_9a9e156e2e4a05": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "06530d69-2a86-4fbe-b258-127bdf9b256e",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
