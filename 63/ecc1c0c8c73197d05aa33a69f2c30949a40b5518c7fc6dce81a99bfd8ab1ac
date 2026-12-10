@@ -1,0 +1,39 @@
+apps/security-scanner/src/code-adapters/betterleaks.ts
+  s_d020cbad41708c::t_a544d4cddfc3ea 7,10-11,13-14,16,18-36,38-39
+apps/security-scanner/src/code-adapters/index.ts
+  s_d020cbad41708c::t_a10f5444ae37fa 1,6
+apps/security-scanner/tests/binaries.test.ts
+  s_3fae598ccd4f55::t_af642c318b9a07 70,79,87,90,100
+apps/security-scanner/tests/code-adapters.test.ts
+  s_3fae598ccd4f55::t_68a7f2302e5f6e 2,10,55,58,62,76,83,86-87,92,105,112
+apps/security-scanner/tests/code-scan.test.ts
+  s_3fae598ccd4f55::t_448d8ee19ddbdf 1-297
+apps/security-scanner/tests/config.test.ts
+  s_3fae598ccd4f55::t_ceb31a04c299f3 172,175,180,229,242
+apps/security-scanner/tests/sarif.test.ts
+  s_3fae598ccd4f55::t_10827dca173364 8-9,23,30,35,66,75,79,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63ecc1c0c8c73197d05aa33a69f2c30949a40b5518c7fc6dce81a99bfd8ab1ac",
+  "prompts": {},
+  "sessions": {
+    "s_3fae598ccd4f55": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "1ef8c7a9-6dc7-41b3-bdf2-d408af03d72d",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_d020cbad41708c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25733-74c0-7fd3-840b-6203e92f2691",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
