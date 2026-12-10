@@ -1,0 +1,45 @@
+apps/docs/content/cache.md
+  s_1bb2baff808cde::t_75b46ec6b25b8b 3,5,7,9,11-17,23
+apps/docs/content/configuration.md
+  s_1bb2baff808cde::t_2b820d6ce54859 7-14,18,22,70,76,78,87-89,91-93,95,102-106,113-121,124,136,145,149
+apps/docs/content/policy.md
+  s_1bb2baff808cde::t_c8f8089c4ab668 7-8,18-19,22-24,30,38-40
+apps/docs/content/privacy.md
+  s_1bb2baff808cde::t_66ed4f543fb54f 3-11,15,23
+apps/docs/content/setup.md
+  s_1bb2baff808cde::t_198127b4df752f 11,14-32,34-35,42,46,48,65,67-73,77,80
+apps/docs/content/telemetry.md
+  s_1bb2baff808cde::t_2e50e5398dc537 3-7,11,19
+apps/docs/content/troubleshooting.md
+  s_1bb2baff808cde::t_3b33480ca675b0 7-10,19-38,49
+apps/docs/scripts/build.ts
+  s_ed0ca70d532dd1::t_1d54e084c53101 33,67-73,75-81,110
+apps/docs/src/pages.ts
+  s_ed0ca70d532dd1::t_6c40d70b60746c 2-58,63-69
+apps/docs/tests/docs.test.ts
+  s_ed0ca70d532dd1::t_3c9ac256bcf557 3,70-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2742d9eeb90f0cffd0a8d3389ecfcac7c928ad7664f28d27b19a19a4a320c139",
+  "prompts": {},
+  "sessions": {
+    "s_1bb2baff808cde": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "ddf91bcb-bbf1-4a7f-9e23-3006e31732a4",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_ed0ca70d532dd1": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "aeab372c-ce47-45f2-9ddc-84b163eecf8a",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
