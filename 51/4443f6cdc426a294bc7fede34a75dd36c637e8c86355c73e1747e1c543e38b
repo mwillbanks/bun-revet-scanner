@@ -1,0 +1,14 @@
+scripts/pack-check.ts
+  h_0d88d2d82561a7 98-100,143-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "514443f6cdc426a294bc7fede34a75dd36c637e8c86355c73e1747e1c543e38b",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
