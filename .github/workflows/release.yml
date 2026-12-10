@@ -21,6 +21,7 @@ jobs:
       group: release-please
     permissions:
       contents: write
+      issues: write
       pull-requests: write
     outputs:
       tag: ${{ steps.release.outputs['apps/security-scanner--tag_name'] }}
@@ -42,7 +43,34 @@ jobs:
         if: steps.candidate.outputs.bootstrapped == '1'
         id: release
         with:
-          skip-github-pull-request: ${{ steps.candidate.outputs.open }}
+          skip-github-pull-request: true
+      - uses: actions/checkout@v7.0.1
+        if: >-
+          steps.candidate.outputs.bootstrapped == '1' &&
+          steps.candidate.outputs.open != 'true' &&
+          steps.release.outputs['apps/security-scanner--release_created'] != 'true'
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        if: >-
+          steps.candidate.outputs.bootstrapped == '1' &&
+          steps.candidate.outputs.open != 'true' &&
+          steps.release.outputs['apps/security-scanner--release_created'] != 'true'
+        with:
+          bun-version: 1.4.5
+      - run: bun ci --ignore-scripts
+        if: >-
+          steps.candidate.outputs.bootstrapped == '1' &&
+          steps.candidate.outputs.open != 'true' &&
+          steps.release.outputs['apps/security-scanner--release_created'] != 'true'
+      - name: Generate the release pull request with stamped release notes
+        if: >-
+          steps.candidate.outputs.bootstrapped == '1' &&
+          steps.candidate.outputs.open != 'true' &&
+          steps.release.outputs['apps/security-scanner--release_created'] != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/create-release-pr.ts
   qualify:
     needs: release
     if: >-

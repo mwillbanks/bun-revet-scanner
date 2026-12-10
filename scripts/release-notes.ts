@@ -120,7 +120,7 @@ async function check(): Promise<void> {
   const newest = versions[0]?.map((part) => part.toString()).join(".");
   if (newest !== manifest.version) {
     throw new Error(
-      "Newest CHANGELOG.md release must match the package version; curate [Unreleased] on the release candidate.",
+      "Newest CHANGELOG.md release must match the package version; the release plugin stamps [Unreleased] on the release candidate.",
     );
   }
 
@@ -194,83 +194,13 @@ async function render(tag: string | undefined): Promise<void> {
   console.log(`## ${major}.${minor}.${patch} - ${date}\n\n${matching.body}`);
 }
 
-export function curateMarkdown(
-  markdown: string,
-  version: string,
-  date: string,
-): { markdown: string; changed: boolean } {
-  const firstHeading = markdown.search(/^## /m);
-  if (firstHeading < 0) return { markdown, changed: false };
-  const preamble = markdown.slice(0, firstHeading).trimEnd();
-  const sections = parseSections(markdown);
-  const unreleased = sections[0];
-  if (!unreleased || unreleased.heading !== "[Unreleased]") {
-    return { markdown, changed: false };
-  }
-  if (!unreleased.body) return { markdown, changed: false };
-  if (
-    sections
-      .slice(1)
-      .some((section) => section.heading.startsWith(`[${version}]`))
-  ) {
-    return { markdown, changed: false };
-  }
-  const curated: Section[] = [
-    { heading: "[Unreleased]", body: "" },
-    { heading: `[${version}] - ${date}`, body: unreleased.body },
-    ...sections.slice(1),
-  ];
-  const rendered =
-    preamble +
-    "\n\n" +
-    curated
-      .map(
-        (section) =>
-          `## ${section.heading}${section.body ? `\n\n${section.body}` : ""}`,
-      )
-      .join("\n\n") +
-    "\n";
-  return { markdown: rendered, changed: rendered !== markdown };
-}
-
-async function curate(): Promise<void> {
-  const manifestFile = JSON.parse(
-    await Bun.file(
-      new URL("../.release-please-manifest.json", import.meta.url),
-    ).text(),
-  ) as Record<string, string>;
-  if (manifestFile["apps/security-scanner"] !== manifest.version) {
-    console.log(
-      "Release candidate has not bumped the version yet; nothing to curate.",
-    );
-    return;
-  }
-  const date = new Date().toISOString().slice(0, 10);
-  for (const path of ["../CHANGELOG.md", "../apps/docs/content/releases.md"]) {
-    const url = new URL(path, import.meta.url);
-    const result = curateMarkdown(
-      await Bun.file(url).text(),
-      manifest.version,
-      date,
-    );
-    if (result.changed) {
-      await Bun.write(url, result.markdown);
-      console.log(`Curated ${path} for ${manifest.version}.`);
-    }
-  }
-}
-
 if (import.meta.main) {
   const command = Bun.argv[2];
   if (command === "check") {
     await check();
-  } else if (command === "curate") {
-    await curate();
   } else if (command === "render") {
     await render(Bun.argv[3]);
   } else {
-    throw new Error(
-      "Usage: bun scripts/release-notes.ts check | curate | render <tag>",
-    );
+    throw new Error("Usage: bun scripts/release-notes.ts check | render <tag>");
   }
 }

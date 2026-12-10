@@ -19,9 +19,17 @@
     "skills:check": "bun run intent maintainer validate apps/security-scanner/skills --check",
     "verify": "bun run format:check && bun run typecheck && bun run lint && bun scripts/release-notes.ts check && bun run skills:check && bun run test:coverage && bun run pack:check"
   },
+  "packageExtensions": {
+    "@google-automations/git-file-utils@^3.2.0": {
+      "dependencies": {
+        "@octokit/request-error": "^5.1.0"
+      }
+    }
+  },
   "devDependencies": {
     "@tanstack/intent": "0.5.7",
     "@types/bun": "1.4.5",
-    "oxlint": "1.97.0"
+    "oxlint": "1.97.0",
+    "release-please": "17.12.0"
   }
 }

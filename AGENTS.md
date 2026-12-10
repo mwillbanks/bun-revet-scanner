@@ -34,13 +34,13 @@ the derived bump, so never label a fix as `feat` just to force a minor version.
   (`apps/docs/content/releases.md`), where the unreleased entries may carry more detail.
   A push to `main` republishes the docs, so the unreleased docs section is the public
   preview of the next release.
-- The `Release Notes` workflow automatically curates release candidate PRs: it replaces the
-  `[Unreleased]` placeholder in `CHANGELOG.md` and the docs release notes with the candidate
-  `## [X.Y.Z] - YYYY-MM-DD` heading (keeping a fresh empty `[Unreleased]`) and pushes the
-  curation commit to the candidate branch. Review the curated entries and date before
-  merging; if the workflow did not run, dispatch it with the PR number. Release Please
-  leaves the candidate branch in place while the PR is open; merge `main` into the candidate
-  when it needs newer changes.
+- The release workflow's plugin (`scripts/create-release-pr.ts`, modeled on zenlev) stamps
+  the `[Unreleased]` placeholders in `CHANGELOG.md` and the docs release notes with the
+  candidate `## [X.Y.Z] - YYYY-MM-DD` heading inside the Release Please commit itself, so
+  the candidate branch is a pure Release Please artifact based on current `main` — never
+  push curation commits to it from a separate workflow. Review the stamped entries and date
+  before merging. Release Please leaves the candidate branch in place while the PR is open;
+  merge `main` into the candidate when it needs newer changes.
 - Run `bun scripts/release-notes.ts check` on the release candidate (it also runs as part of
   `bun run verify`). Do not configure Release Please to rewrite reviewed sources
   (`skip-changelog` stays on).
