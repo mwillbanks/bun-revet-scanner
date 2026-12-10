@@ -21,7 +21,9 @@ titles conventional (`feat:`, `fix:`, `ci:`, …); a free-text squash title sile
 the proposed version bump. Only commits touching `apps/security-scanner` count toward the
 release candidate, so a change that must trigger a release needs a conventional commit in
 that path; when history was already lost (for example PR #7), pin the version with a
-`Release-As: X.Y.Z` footer in the squash body of an in-path PR.
+`Release-As: X.Y.Z` footer in the branch commit body (squash merges here preserve the branch
+commit message, not the PR body). A `fix` title is honest even then: `Release-As` overrides
+the derived bump, so never label a fix as `feat` just to force a minor version.
 
 ## Release checklist
 
@@ -32,10 +34,13 @@ that path; when history was already lost (for example PR #7), pin the version wi
   (`apps/docs/content/releases.md`), where the unreleased entries may carry more detail.
   A push to `main` republishes the docs, so the unreleased docs section is the public
   preview of the next release.
-- On the release PR, curate `CHANGELOG.md`: keep an empty `[Unreleased]` heading, move its
-  entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and mirror the released body exactly in the docs
-  release notes. Release Please leaves the candidate branch in place while the PR is open;
-  merge `main` into the candidate when it needs newer changes.
+- The `Release Notes` workflow automatically curates release candidate PRs: it replaces the
+  `[Unreleased]` placeholder in `CHANGELOG.md` and the docs release notes with the candidate
+  `## [X.Y.Z] - YYYY-MM-DD` heading (keeping a fresh empty `[Unreleased]`) and pushes the
+  curation commit to the candidate branch. Review the curated entries and date before
+  merging; if the workflow did not run, dispatch it with the PR number. Release Please
+  leaves the candidate branch in place while the PR is open; merge `main` into the candidate
+  when it needs newer changes.
 - Run `bun scripts/release-notes.ts check` on the release candidate (it also runs as part of
   `bun run verify`). Do not configure Release Please to rewrite reviewed sources
   (`skip-changelog` stays on).

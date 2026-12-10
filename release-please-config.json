@@ -4,7 +4,7 @@
   "include-v-in-tag": true,
   "pull-request-title-pattern": "chore: release bun-revet-scanner ${version}",
   "pull-request-header": "## Bun Revet Scanner release candidate",
-  "pull-request-footer": "Release Please leaves this candidate branch in place while the PR is open. Before merging, curate `CHANGELOG.md`: move the `[Unreleased]` entries under the proposed version heading and date, mirror them in the docs release notes (`apps/docs/content/releases.md`), then run `bun scripts/release-notes.ts check`. Merge `main` into this candidate when it needs newer changes.",
+  "pull-request-footer": "Release Please leaves this candidate branch in place while the PR is open. The Release Notes workflow replaces the `[Unreleased]` placeholders in `CHANGELOG.md` and the docs release notes with the proposed version heading; review the curated entries and date before merging, and run `bun scripts/release-notes.ts check`. Merge `main` into this candidate when it needs newer changes.",
   "packages": {
     "apps/security-scanner": {
       "release-type": "node",
