@@ -1,0 +1,14 @@
+apps/security-scanner/tests/binaries.integration.test.ts
+  h_0d88d2d82561a7 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9f8d9b90c82ca7b43d66b14130fb4352e899502db7c13dbed6e550e0c7d75136",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
