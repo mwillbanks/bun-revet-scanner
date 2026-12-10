@@ -29,6 +29,7 @@ import {
 } from "./config.ts";
 import {
   formatOutput,
+  gitText,
   loadPackages,
   resolveChangedFiles,
   scanCode,
@@ -642,21 +643,6 @@ export async function main(
   }
 }
 
-async function gitText(root: string, args: string[]): Promise<string> {
-  const proc = Bun.spawn(["git", "-C", root, ...args], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (exitCode !== 0)
-    throw new Error(`git failed: ${stderr.trim() || stdout.trim()}`);
-  return stdout;
-}
-
 async function gitBytes(root: string, args: string[]): Promise<Uint8Array> {
   const proc = Bun.spawn(["git", "-C", root, ...args], {
     stdout: "pipe",
@@ -909,23 +895,12 @@ async function runScan(
     },
     format,
   );
-  const jsonText = JSON.stringify(
-    {
-      kind,
-      complete: result.complete,
-      failOnFindings: result.failOnFindings ?? false,
-      findings: result.findings,
-      tools: [...new Set(result.findings.map((f) => f.tool))],
-    },
-    null,
-    2,
-  );
   if (format === "json") {
     const outputPath = values.output as string | undefined;
     if (outputPath !== undefined) {
-      writeTextUnderRoot(root, outputPath, jsonText + "\n");
+      writeTextUnderRoot(root, outputPath, out.json + "\n");
     } else {
-      console.log(jsonText);
+      console.log(out.json);
     }
   } else {
     const sarifText = JSON.stringify(result.sarif, null, 2);
@@ -936,10 +911,10 @@ async function runScan(
       // the human summary goes to stderr.
       if (out.sarifOutput === "stdout") {
         console.log(sarifText);
-        console.error(jsonText);
+        console.error(out.json);
       } else {
         writeTextUnderRoot(root, out.sarifOutput, sarifText);
-        console.log(jsonText);
+        console.log(out.json);
         console.error(out.text);
       }
     } else if (out.sarifOutput === "stdout") {

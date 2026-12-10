@@ -719,7 +719,20 @@ describe("formatOutput", () => {
       } as any,
       "json",
     );
-    const parsed = JSON.parse(out.text);
+    const parsed = JSON.parse(out.json);
+    expect(out.json).toBe(
+      JSON.stringify(
+        {
+          kind: "secrets",
+          complete: true,
+          failOnFindings: true,
+          findings: baseResult.findings,
+          tools: ["betterleaks"],
+        },
+        null,
+        2,
+      ),
+    );
     expect(parsed.kind).toBe("secrets");
     expect(parsed.findings).toEqual(baseResult.findings);
     expect(parsed.complete).toBe(true);
@@ -739,7 +752,7 @@ describe("formatOutput", () => {
       } as any,
       "json",
     );
-    expect(JSON.parse(out.text)).toEqual({
+    expect(JSON.parse(out.json)).toEqual({
       kind: "secrets",
       complete: true,
       failOnFindings: false,
@@ -761,5 +774,6 @@ describe("formatOutput", () => {
     );
     expect(out.sarifOutput).toBe("stdout");
     expect(out.text).toContain("generic-api-key");
+    expect(JSON.parse(out.json).findings).toEqual(baseResult.findings);
   });
 });

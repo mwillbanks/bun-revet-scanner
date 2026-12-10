@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -383,6 +384,8 @@ describe("downloadBinary error paths", () => {
     });
     expect(path).toBe(target);
     expect((await readFile(target)).equals(payload)).toBe(true);
+    // Raw binaries verify by direct hash; no sidecar is ever recorded.
+    expect(existsSync(`${target}.sha256`)).toBe(false);
   });
 
   test("throws when the archive cannot be extracted", async () => {
@@ -512,6 +515,8 @@ describe("directory-seeded cache recovery", () => {
     expect(counter.fetches).toBe(1);
     expect(path).toBe(target);
     await expectExecutableFile(path, payload);
+    // Seeded sidecar directory is cleared and not recreated for raw.
+    expect(existsSync(`${target}.sha256`)).toBe(false);
   });
 
   test("replaces an orphan sidecar directory when no target is cached", async () => {

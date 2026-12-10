@@ -319,6 +319,32 @@ function provider(
   return result;
 }
 const KIND_PROVIDER = { maxTimeoutMs: 60000, allowSecretKey: false } as const;
+type ProviderOpts = NonNullable<Parameters<typeof provider>[1]>;
+function customAdapter(
+  entry: unknown,
+  prefix: string,
+  opts: ProviderOpts,
+): CustomProviderConfig {
+  const s = object(entry, `${prefix} adapter`);
+  const module = text(s.module, `${prefix}.module`);
+  if (
+    /^[a-z][a-z0-9+.-]*:/i.test(module) &&
+    !module.startsWith("/") &&
+    !/^[A-Za-z]:[\\/]/.test(module)
+  )
+    throw new Error(
+      "Custom adapters require trusted local paths or npm imports",
+    );
+  return {
+    ...provider(
+      { enabled: false, timeout_ms: 2000, batch_size: 100, retries: 0, ...s },
+      opts,
+    ),
+    name: text(s.name, `${prefix}.name`),
+    module,
+    options: object(s.options ?? {}, `${prefix}.options`),
+  };
+}
 function validateTree(stages: Stage[], names: string[]): void {
   if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
     throw new Error("Duplicate stage id");
@@ -414,33 +440,12 @@ function parseKindScanning(
   }
   if (!Array.isArray(a.custom))
     throw new Error(`Invalid ${label}.adapters.custom`);
-  const custom = a.custom.map((entry: unknown): CustomProviderConfig => {
-    const s = object(entry, `${label}.custom adapter`);
-    const module = text(s.module, `${label}.custom.module`);
-    if (
-      /^[a-z][a-z0-9+.-]*:/i.test(module) &&
-      !module.startsWith("/") &&
-      !/^[A-Za-z]:[\\/]/.test(module)
-    )
-      throw new Error(
-        "Custom adapters require trusted local paths or npm imports",
-      );
-    return {
-      ...provider(
-        {
-          enabled: false,
-          timeout_ms: 2000,
-          batch_size: 100,
-          retries: 0,
-          ...s,
-        },
-        { ...KIND_PROVIDER, custom: true },
-      ),
-      name: text(s.name, `${label}.custom.name`),
-      module,
-      options: object(s.options ?? {}, `${label}.custom.options`),
-    };
-  });
+  const custom = a.custom.map((entry: unknown) =>
+    customAdapter(entry, `${label}.custom`, {
+      ...KIND_PROVIDER,
+      custom: true,
+    }),
+  );
   const policy: PolicyConfig = {
     mode: choice(
       p.mode,
@@ -598,27 +603,9 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     };
   });
   if (!Array.isArray(a.custom)) throw new Error("Invalid adapters.custom");
-  const custom = a.custom.map((entry: unknown): CustomProviderConfig => {
-    const s = object(entry, "custom adapter");
-    const module = text(s.module, "custom.module");
-    if (
-      /^[a-z][a-z0-9+.-]*:/i.test(module) &&
-      !module.startsWith("/") &&
-      !/^[A-Za-z]:[\\/]/.test(module)
-    )
-      throw new Error(
-        "Custom adapters require trusted local paths or npm imports",
-      );
-    return {
-      ...provider(
-        { enabled: false, timeout_ms: 2000, batch_size: 100, retries: 0, ...s },
-        { custom: true },
-      ),
-      name: text(s.name, "custom.name"),
-      module,
-      options: object(s.options ?? {}, "custom.options"),
-    };
-  });
+  const custom = a.custom.map((entry: unknown) =>
+    customAdapter(entry, "custom", { custom: true }),
+  );
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(
     object(t.headers, "telemetry.headers"),

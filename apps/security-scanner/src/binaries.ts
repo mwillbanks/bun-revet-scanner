@@ -20,26 +20,6 @@ export interface BinarySpec {
 }
 
 /**
- * Identify an archive as ZIP or tar.gz from magic bytes (PK\x03\x04 for
- * ZIP, 1f 8b for gzip). Returns undefined when the leading bytes are not
- * decisive; the caller then falls back to the pinned spec format.
- */
-function detectArchiveFormat(bytes: Uint8Array): ArchiveFormat | undefined {
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x50 &&
-    bytes[1] === 0x4b &&
-    ((bytes[2] === 0x03 && bytes[3] === 0x04) ||
-      (bytes[2] === 0x05 && bytes[3] === 0x06) ||
-      (bytes[2] === 0x07 && bytes[3] === 0x08))
-  )
-    return "zip";
-  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b)
-    return "tar.gz";
-  return undefined;
-}
-
-/**
  * Pinned releases for the supported tools. Only platforms we have verified
  * checksums for are listed; other platforms must use a user-installed binary
  * from PATH.
@@ -349,10 +329,7 @@ async function defaultExtract(
   tool: string,
   format?: string,
 ): Promise<void> {
-  // Magic bytes decide when present; otherwise fall back to the pinned
-  // spec format so undecidable payloads fail in the expected extractor.
-  const kind =
-    detectArchiveFormat(archive) ?? (format === "zip" ? "zip" : "tar.gz");
+  const kind = format === "zip" ? "zip" : "tar.gz";
   const tmp = join(destDir, `.archive-${process.pid}`);
   await removeCachePath(tmp);
   await mkdir(tmp, { recursive: true });
@@ -396,7 +373,7 @@ async function defaultExtract(
     );
   // Move the binary found inside the archive to destDir.
   const queue = [tmp];
-  const binaryName = tool === "opengrep" ? "opengrep" : tool;
+  const binaryName = tool;
   while (queue.length) {
     const dir = queue.shift()!;
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -523,7 +500,11 @@ export async function downloadBinary(
       `Checksum mismatch for ${tool} ${spec.version}: cached binary failed verification after download`,
     );
   }
-  await writeSidecar(target, landedSha256, sha);
+  if (spec.format === "raw") {
+    await removeCachePath(sidecarPath(target));
+  } else {
+    await writeSidecar(target, landedSha256, sha);
+  }
   try {
     chmodSync(target, 0o755);
   } catch {

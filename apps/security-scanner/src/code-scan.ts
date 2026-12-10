@@ -37,7 +37,7 @@ export interface ScanDeps {
   clock?: { now(): number };
 }
 
-async function defaultGit(args: string[]): Promise<string> {
+async function runGit(args: string[]): Promise<string> {
   const proc = Bun.spawn(["git", ...args], {
     stdout: "pipe",
     stderr: "pipe",
@@ -51,6 +51,12 @@ async function defaultGit(args: string[]): Promise<string> {
     throw new Error(`git failed: ${stderr.trim() || stdout.trim()}`);
   return stdout;
 }
+
+export function gitText(root: string, args: string[]): Promise<string> {
+  return runGit(["-C", root, ...args]);
+}
+
+const defaultGit = (args: string[]): Promise<string> => runGit(args);
 
 /**
  * Changed files between `<base>` and HEAD (merge-base semantics), excluding
@@ -272,6 +278,7 @@ export interface FormatContext {
 export interface FormattedOutput {
   text: string;
   sarifOutput: string;
+  json: string;
 }
 
 export function formatOutput(
@@ -287,17 +294,20 @@ export function formatOutput(
   const summary = `${total} finding${total === 1 ? "" : "s"}`;
   const toolNames = [...new Set(result.findings.map((f) => f.tool))].join(", ");
   const text =
-    format === "json"
-      ? JSON.stringify({
-          kind: context.kind,
-          complete: result.complete,
-          failOnFindings: result.failOnFindings ?? false,
-          findings: result.findings,
-          tools: [...new Set(result.findings.map((f) => f.tool))],
-        })
-      : format === "both"
-        ? `${summary} (${toolNames || "no findings"})\n${lines.join("\n")}`
-        : `${summary} (${toolNames || "no findings"})`;
+    format === "both"
+      ? `${summary} (${toolNames || "no findings"})\n${lines.join("\n")}`
+      : `${summary} (${toolNames || "no findings"})`;
+  const json = JSON.stringify(
+    {
+      kind: context.kind,
+      complete: result.complete,
+      failOnFindings: result.failOnFindings ?? false,
+      findings: result.findings,
+      tools: [...new Set(result.findings.map((f) => f.tool))],
+    },
+    null,
+    2,
+  );
 
   const forcePath = context.output;
   const toStdout =
@@ -308,19 +318,14 @@ export function formatOutput(
       ? "stdout"
       : `.revet/sarif/${context.kind}-${Date.now()}.sarif`;
 
-  return { text, sarifOutput };
+  return { text, sarifOutput, json };
 }
 
 // ---------------------------------------------------------------------------
 // deps kind
 // ---------------------------------------------------------------------------
 
-export interface DepsScanOutput {
-  findings: CodeScanFinding[];
-  sarif: unknown;
-  complete: boolean;
-  failOnFindings: boolean;
-}
+export type DepsScanOutput = CodeScanOutput;
 
 /**
  * Reads the project's bun.lock (JSONC: comments and trailing commas) and
