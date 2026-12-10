@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderPage, rewriteContent } from "../scripts/build.ts";
-import { normalizeBase, pagePath } from "../src/pages.ts";
+import { normalizeBase, pagePath, pages } from "../src/pages.ts";
 import { searchPages } from "../src/search.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,6 +66,112 @@ describe("native documentation", () => {
     expect(home).toContain('src="/bun-revet-scanner/assets/hero.svg"');
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("<noscript>");
+  });
+  test("groups navigation by section in registry order", () => {
+    const html = renderPage(
+      "Secret scanning",
+      "scanning/secrets",
+      "<h1>Secret scanning</h1>",
+      "/bun-revet-scanner/",
+    );
+    expect(html).toContain('href="/bun-revet-scanner/setup/"');
+    expect(html).toContain('href="/bun-revet-scanner/scanning/secrets/"');
+    expect(html).toContain(
+      'href="/bun-revet-scanner/scanning/secrets/" aria-current="page"',
+    );
+    const headings = [
+      "Start",
+      "Scanning",
+      "Configuration",
+      "Extending",
+      "Support",
+    ].map((section) => `<h2 class="nav-section">${section}</h2>`);
+    for (const heading of headings) expect(html).toContain(heading);
+    const positions = headings.map((heading) => html.indexOf(heading));
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // Dependency providers sits under Scanning, after Dependency scanning.
+    const scanning = html.indexOf(headings[1]!);
+    const configuration = html.indexOf(headings[2]!);
+    const providers = html.indexOf('href="/bun-revet-scanner/providers/"');
+    const dependencies = html.indexOf(
+      'href="/bun-revet-scanner/scanning/dependencies/"',
+    );
+    expect(scanning).toBeLessThan(dependencies);
+    expect(dependencies).toBeLessThan(providers);
+    expect(providers).toBeLessThan(configuration);
+  });
+  test("registers the three scanning pages with unique basenames", () => {
+    expect(pages).toContainEqual({
+      slug: "scanning/dependencies",
+      title: "Dependency scanning",
+      file: "scanning/dependencies.md",
+      section: "Scanning",
+    });
+    expect(pages).toContainEqual({
+      slug: "scanning/secrets",
+      title: "Secret scanning",
+      file: "scanning/secrets.md",
+      section: "Scanning",
+    });
+    expect(pages).toContainEqual({
+      slug: "scanning/code",
+      title: "Code scanning",
+      file: "scanning/code.md",
+      section: "Scanning",
+    });
+    expect(pages.find((page) => page.slug === "providers")).toMatchObject({
+      title: "Dependency providers",
+      section: "Scanning",
+    });
+    expect(pages.find((page) => page.slug === "")).toMatchObject({
+      section: "Start",
+    });
+    expect(pages.find((page) => page.slug === "plugins")).toMatchObject({
+      section: "Extending",
+    });
+    expect(pages.find((page) => page.slug === "troubleshooting")).toMatchObject(
+      { section: "Support" },
+    );
+    const basenames = pages.map((page) => page.file.split("/").at(-1));
+    expect(new Set(basenames).size).toBe(basenames.length);
+  });
+  test("rewrites links to nested scanning pages by basename", async () => {
+    expect(
+      await rewriteContent(
+        '<a href="secrets.md#github-action">Secrets</a>',
+        "",
+        "/",
+      ),
+    ).toContain('href="/scanning/secrets/#github-action"');
+    expect(
+      await rewriteContent(
+        '<a href="scanning/code.md">Code</a>',
+        "scanning/secrets",
+        "/bun-revet-scanner/",
+      ),
+    ).toContain('href="/bun-revet-scanner/scanning/code/"');
+  });
+  test("new scanning pages document their kinds and homepage covers all three", () => {
+    const docsDir = join(__dirname, "../content");
+    const secrets = readFileSync(join(docsDir, "scanning/secrets.md"), "utf8");
+    const code = readFileSync(join(docsDir, "scanning/code.md"), "utf8");
+    const dependencies = readFileSync(
+      join(docsDir, "scanning/dependencies.md"),
+      "utf8",
+    );
+    const home = readFileSync(join(docsDir, "index.md"), "utf8");
+    expect(secrets).toContain("scan --kind secrets");
+    expect(secrets).toContain("[secret_scanning]");
+    expect(secrets).toContain("--download-binaries");
+    expect(code).toContain("scan --kind code");
+    expect(code).toContain("[code_scanning]");
+    expect(code).toContain("--download-binaries");
+    expect(dependencies).toContain("scan --kind deps");
+    expect(dependencies).toContain("fail_mode");
+    expect(home).toContain("three scanners");
+    expect(home).toContain("(dependencies.md)");
+    expect(home).toContain("(secrets.md)");
+    expect(home).toContain("(code.md)");
   });
 });
 

@@ -1,6 +1,6 @@
-# Providers
+# Dependency providers
 
-Built-in providers receive verified public npm names and exact versions only. They do not receive tarball URLs or requested version ranges. Private and non-registry inputs remain uncovered rather than being declared clean.
+This is the deeper provider reference behind [Dependency scanning](dependencies.md). Built-in providers receive verified public npm names and exact versions only. They do not receive tarball URLs or requested version ranges. Private and non-registry inputs remain uncovered rather than being declared clean.
 
 ## Socket
 

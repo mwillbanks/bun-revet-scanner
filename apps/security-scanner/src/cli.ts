@@ -20,8 +20,11 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 import manifest from "../package.json" with { type: "json" };
 import {
   BUILTIN_PROVIDERS,
+  CODE_SCAN_ADAPTERS,
   DEFAULT_CONFIG,
+  SECRET_SCAN_ADAPTERS,
   SECRET_SERVICE,
+  enabledCodeAdapters,
   enabledProviders,
   findProjectRoot,
   loadConfig,
@@ -133,6 +136,8 @@ type Selection = {
   socketSecretKey?: string;
   telemetry?: { enabled: boolean; endpoint?: string };
   intent?: boolean;
+  secretAdapters?: readonly string[];
+  codeAdapters?: readonly string[];
 };
 
 function setScannerValues(
@@ -140,14 +145,14 @@ function setScannerValues(
   section: string,
   values: Record<string, boolean | number | string>,
 ): string {
-  const original = Bun.TOML.parse(text) as Record<
-    string,
-    Record<string, unknown>
-  >;
-  const [parent, child] = section.split(".");
-  const outer = original[parent!] ?? {};
-  const current = (child ? outer[child] : outer) as
-    Record<string, unknown> | undefined;
+  const original = Bun.TOML.parse(text) as Record<string, unknown>;
+  const parts = section.split(".");
+  let currentValue: unknown = original;
+  for (const part of parts)
+    currentValue = (currentValue as Record<string, unknown> | undefined)?.[
+      part
+    ];
+  const current = currentValue as Record<string, unknown> | undefined;
   const next = { ...current, ...values };
   if (isDeepStrictEqual(next, current)) return text;
 
@@ -161,17 +166,13 @@ function setScannerValues(
   if (duplicate) throw new Error(`Cannot locate a unique [${section}] table.`);
   let updated: string;
   if (!match) {
+    let nested: Record<string, unknown> = values;
+    for (const part of [...parts].reverse()) nested = { [part]: nested };
     updated =
       text +
       (text && !text.endsWith(newline) ? newline : "") +
       (text ? newline : "") +
-      Bun.TOML.stringify(
-        child
-          ? { [parent!]: { [child]: values } }
-          : {
-              [section]: values,
-            },
-      ).replaceAll("\n", newline);
+      Bun.TOML.stringify(nested).replaceAll("\n", newline);
   } else {
     const start = match.index + match[0].length;
     const following = text.slice(start);
@@ -201,10 +202,17 @@ function setScannerValues(
     updated = text.slice(0, start) + body + following.slice(end);
   }
 
-  const expected = {
-    ...original,
-    [parent!]: child ? { ...outer, [child]: next } : next,
-  };
+  const expected = structuredClone(original) as Record<string, unknown>;
+  let expectedCursor = expected;
+  for (const part of parts.slice(0, -1)) {
+    const childTable = expectedCursor[part];
+    expectedCursor[part] =
+      childTable && typeof childTable === "object" && !Array.isArray(childTable)
+        ? childTable
+        : {};
+    expectedCursor = expectedCursor[part] as Record<string, unknown>;
+  }
+  expectedCursor[parts.at(-1)!] = next;
   try {
     if (isDeepStrictEqual(Bun.TOML.parse(updated), expected)) return updated;
   } catch {
@@ -240,6 +248,24 @@ export function prepareInit(
         ? { secret_key: selection.socketSecretKey }
         : {}),
     });
+  }
+  if (selection.secretAdapters !== undefined) {
+    for (const name of SECRET_SCAN_ADAPTERS) {
+      updatedConfig = setScannerValues(
+        updatedConfig,
+        `secret_scanning.adapters.${name}`,
+        { enabled: selection.secretAdapters.includes(name) },
+      );
+    }
+  }
+  if (selection.codeAdapters !== undefined) {
+    for (const name of CODE_SCAN_ADAPTERS) {
+      updatedConfig = setScannerValues(
+        updatedConfig,
+        `code_scanning.adapters.${name}`,
+        { enabled: selection.codeAdapters.includes(name) },
+      );
+    }
   }
   if (selection.telemetry) {
     const { enabled, endpoint } = selection.telemetry;
@@ -408,7 +434,59 @@ async function chooseSetup(
     ).trim();
     if (answer) quorum = Number(answer);
   }
-  return { adapters: chosen, mode, quorum };
+
+  let secretAdapters: readonly string[] | undefined;
+  let codeAdapters: readonly string[] | undefined;
+  if (terminal) {
+    const configureKind = async (
+      configurePrompt: string,
+      adaptersPrompt: (defaults: string) => string,
+      all: readonly string[],
+      enabledNow: readonly string[],
+      invalidMessage: string,
+      yesNoMessage: string,
+    ): Promise<readonly string[] | undefined> => {
+      const answer = (await terminal.question(configurePrompt)).trim();
+      if (answer && !/^(?:y(?:es)?|n(?:o)?)$/i.test(answer))
+        throw new Error(yesNoMessage);
+      if (!/^y(?:es)?$/i.test(answer)) return undefined;
+      const kindDefaults = all.filter((name) => enabledNow.includes(name));
+      const raw = (
+        await terminal.question(adaptersPrompt(kindDefaults.join(",")))
+      ).trim();
+      const kindChosen = raw
+        ? raw.split(",").map((name) => name.trim())
+        : kindDefaults;
+      if (kindChosen.some((name) => !all.includes(name)))
+        throw new Error(invalidMessage);
+      return kindChosen;
+    };
+    secretAdapters = await configureKind(
+      "Configure secret scanning? [y/N] ",
+      (kindDefaults) =>
+        `Enabled secret-scanning adapters: betterleaks, kingfisher, trufflehog (comma-separated) [${kindDefaults}]: `,
+      SECRET_SCAN_ADAPTERS,
+      enabledCodeAdapters(current, "secrets"),
+      "Choose adapter names from betterleaks, kingfisher, and trufflehog.",
+      "Answer yes or no for secret scanning.",
+    );
+    codeAdapters = await configureKind(
+      "Configure code scanning? [y/N] ",
+      (kindDefaults) =>
+        `Enabled code-scanning adapters: opengrep, semgrep, bearer, codex-security (comma-separated) [${kindDefaults}]: `,
+      CODE_SCAN_ADAPTERS,
+      enabledCodeAdapters(current, "code"),
+      "Choose adapter names from opengrep, semgrep, bearer, and codex-security.",
+      "Answer yes or no for code scanning.",
+    );
+  }
+  return {
+    adapters: chosen,
+    mode,
+    quorum,
+    ...(secretAdapters !== undefined ? { secretAdapters } : {}),
+    ...(codeAdapters !== undefined ? { codeAdapters } : {}),
+  };
 }
 
 export function createSetupTerminal(
@@ -575,6 +653,24 @@ export async function main(
       return 0;
     }
     output("Enabled adapters: " + enabledProviders(proposed).join(", "));
+    if (selection.secretAdapters !== undefined)
+      output(
+        "Secret-scanning adapters: " +
+          enabledCodeAdapters(proposed, "secrets")
+            .filter((name) =>
+              (SECRET_SCAN_ADAPTERS as readonly string[]).includes(name),
+            )
+            .join(", "),
+      );
+    if (selection.codeAdapters !== undefined)
+      output(
+        "Code-scanning adapters: " +
+          enabledCodeAdapters(proposed, "code")
+            .filter((name) =>
+              (CODE_SCAN_ADAPTERS as readonly string[]).includes(name),
+            )
+            .join(", "),
+      );
     output(
       "Policy: " +
         proposed.policy.mode +
