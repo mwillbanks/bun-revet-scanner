@@ -29,7 +29,7 @@ export interface PolicyConfig {
 export interface SecretScanningConfig {
   policy: PolicyConfig;
   adapters: {
-    gitleaks: ProviderConfig;
+    betterleaks: ProviderConfig;
     kingfisher: ProviderConfig;
     trufflehog: ProviderConfig;
     custom: CustomProviderConfig[];
@@ -46,7 +46,7 @@ export interface CodeScanningConfig {
   };
 }
 export type KindScanningConfig = SecretScanningConfig | CodeScanningConfig;
-export const SECRET_SCAN_ADAPTERS = ["gitleaks", "kingfisher", "trufflehog"] as const;
+export const SECRET_SCAN_ADAPTERS = ["betterleaks", "kingfisher", "trufflehog"] as const;
 export const CODE_SCAN_ADAPTERS = [
   "opengrep",
   "semgrep",
@@ -132,14 +132,14 @@ export const DEFAULT_CONFIG: ScannerConfig = {
       tree: [
         {
           id: "primary",
-          adapters: ["gitleaks"],
+          adapters: ["betterleaks"],
           require: "all",
           on_failure: "apply_fail_mode",
         },
       ],
     },
     adapters: {
-      gitleaks: {
+      betterleaks: {
         enabled: true,
         timeout_ms: 10000,
         batch_size: 100,

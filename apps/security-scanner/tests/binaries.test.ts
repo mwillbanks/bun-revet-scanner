@@ -67,7 +67,7 @@ describe("cacheDir", () => {
 describe("binaryPath", () => {
   test("returns undefined when the binary is not downloaded", () => {
     expect(
-      binaryPath("gitleaks", { HOME: "/home/u" }, "linux"),
+      binaryPath("betterleaks", { HOME: "/home/u" }, "linux"),
     ).toBeUndefined();
   });
 });
@@ -76,7 +76,7 @@ describe("downloadBinary", () => {
   test("downloads, verifies sha256, and returns the path", async () => {
     const cache = await tmp();
     const payload = Buffer.from("fake-binary-bytes");
-    const path = await downloadBinary("gitleaks", {
+    const path = await downloadBinary("betterleaks", {
       fetch: async () => new Response(payload, { status: 200 }),
       cacheDir: cache,
       platform: "linux",
@@ -84,10 +84,10 @@ describe("downloadBinary", () => {
       expectedSha256: sha256(payload),
       extract: async (archive, destDir) => {
         await mkdir(destDir, { recursive: true });
-        await Bun.write(join(destDir, "gitleaks"), archive);
+        await Bun.write(join(destDir, "betterleaks"), archive);
       },
     });
-    expect(path).toBe(join(cache, "bin", "gitleaks", "8.30.1", "gitleaks"));
+    expect(path).toBe(join(cache, "bin", "betterleaks", "1.10.1", "betterleaks"));
     const info = await stat(path);
     expect(info.isFile()).toBe(true);
     const content = await readFile(path);
@@ -97,7 +97,7 @@ describe("downloadBinary", () => {
   test("throws when the sha256 does not match", async () => {
     const cache = await tmp();
     await expect(
-      downloadBinary("gitleaks", {
+      downloadBinary("betterleaks", {
         fetch: async () => new Response("tampered-bytes", { status: 200 }),
         cacheDir: cache,
         platform: "linux",

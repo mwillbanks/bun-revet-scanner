@@ -25,41 +25,48 @@ export interface BinarySpec {
  * from PATH.
  */
 export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
-  gitleaks: {
+  betterleaks: {
     "linux-x64": {
-      tool: "gitleaks",
-      version: "8.30.1",
-      url: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_x64.tar.gz",
       sha256:
-        "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+        "c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e",
     },
     "linux-arm64": {
-      tool: "gitleaks",
-      version: "8.30.1",
-      url: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_arm64.tar.gz",
       sha256:
-        "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+        "62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf",
     },
     "darwin-x64": {
-      tool: "gitleaks",
-      version: "8.30.1",
-      url: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz",
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_darwin_x64.tar.gz",
       sha256:
-        "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+        "1ae2e3885d161918d8ad2e911e205e73f0d9ffba52c85b38126586c52d355ef4",
     },
     "darwin-arm64": {
-      tool: "gitleaks",
-      version: "8.30.1",
-      url: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz",
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_darwin_arm64.tar.gz",
       sha256:
-        "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+        "ca91eb3b006f15478411f235b5e2712fb15cea74f6701ebadc2364efe0af1403",
     },
     "win32-x64": {
-      tool: "gitleaks",
-      version: "8.30.1",
-      url: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip",
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_windows_x64.zip",
       sha256:
-        "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+        "53d4b37635a999992fb8e1d79f8215279315cbb3b4139314289b69407e79143d",
+    },
+    "win32-arm64": {
+      tool: "betterleaks",
+      version: "1.10.1",
+      url: "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_windows_arm64.zip",
+      sha256:
+        "f93d26dfc7b939f967c74e3f908b44faec1b1cb6ffb29c75c0a1d7e713ab8f70",
     },
   },
   opengrep: {

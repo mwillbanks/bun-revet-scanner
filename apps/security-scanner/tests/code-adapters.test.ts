@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { gitleaks } from "../src/code-adapters/gitleaks.ts";
+import { betterleaks } from "../src/code-adapters/betterleaks.ts";
 import { opengrep } from "../src/code-adapters/opengrep.ts";
 import type { CodeScanContext } from "../src/code-adapter.ts";
 
@@ -7,7 +7,7 @@ const SARIF = {
   version: "2.1.0",
   runs: [
     {
-      tool: { driver: { name: "gitleaks", semanticVersion: "8.30.1" } },
+      tool: { driver: { name: "betterleaks", semanticVersion: "1.10.1" } },
       results: [
         {
           ruleId: "generic-api-key",
@@ -52,14 +52,14 @@ function ctx(spawn: CodeScanContext["spawn"]): CodeScanContext {
   return { options: {}, spawn };
 }
 
-describe("gitleaks adapter", () => {
+describe("betterleaks adapter", () => {
   test("normalizes a SARIF result into a finding", async () => {
     const { spawn } = spawnWith(SARIF);
-    const result = await gitleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
     expect(result.complete).toBe(true);
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]).toMatchObject({
-      tool: "gitleaks",
+      tool: "betterleaks",
       ruleId: "generic-api-key",
       file: "src/foo.ts",
       line: 12,
@@ -73,23 +73,23 @@ describe("gitleaks adapter", () => {
 
   test("empty SARIF yields empty findings and complete", async () => {
     const { spawn } = spawnWith({ version: "2.1.0", runs: [{ results: [] }] });
-    const result = await gitleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
     expect(result.findings).toEqual([]);
     expect(result.complete).toBe(true);
   });
 
   test("throws when the binary is missing", async () => {
     const spawn = async () => {
-      throw new Error("spawn gitleaks ENOENT");
+      throw new Error("spawn betterleaks ENOENT");
     };
     await expect(
-      gitleaks.scan(baseInput, ctx(spawn), baseInput.signal),
-    ).rejects.toThrow(/gitleaks/i);
+      betterleaks.scan(baseInput, ctx(spawn), baseInput.signal),
+    ).rejects.toThrow(/betterleaks/i);
   });
 
   test("passes the changed-file list to the tool", async () => {
     const { calls, spawn } = spawnWith(SARIF);
-    await gitleaks.scan(
+    await betterleaks.scan(
       { ...baseInput, files: ["src/a.ts", "src/b.ts"] },
       ctx(spawn),
       baseInput.signal,
@@ -102,14 +102,14 @@ describe("gitleaks adapter", () => {
 
   test("non-zero exit with valid SARIF still completes with findings", async () => {
     const { spawn } = spawnWith(SARIF, 1);
-    const result = await gitleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
     expect(result.complete).toBe(true);
     expect(result.findings).toHaveLength(1);
   });
 
   test("unparseable SARIF marks the scan incomplete", async () => {
     const { spawn } = spawnWith("not-json", 0);
-    const result = await gitleaks.scan(baseInput, ctx(spawn), baseInput.signal);
+    const result = await betterleaks.scan(baseInput, ctx(spawn), baseInput.signal);
     expect(result.complete).toBe(false);
     expect(result.findings).toEqual([]);
   });

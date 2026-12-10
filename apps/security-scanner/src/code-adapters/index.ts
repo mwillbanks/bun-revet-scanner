@@ -1,9 +1,9 @@
-import { gitleaks } from "./gitleaks.ts";
+import { betterleaks } from "./betterleaks.ts";
 import { opengrep } from "./opengrep.ts";
 import type { CodeScanAdapter } from "../code-adapter.ts";
 
 const BUILTINS: Record<string, CodeScanAdapter> = {
-  gitleaks,
+  betterleaks,
   opengrep,
 };
 

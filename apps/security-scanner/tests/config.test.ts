@@ -169,15 +169,15 @@ test("merge package, TOML and environment then resolve workspace roots", async (
   }
 });
 
-test("per-kind secret/code scanning sections default to gitleaks and opengrep", () => {
+test("per-kind secret/code scanning sections default to betterleaks and opengrep", () => {
   const config = parseConfig();
   expect(config.secret_scanning.policy.tree.map((s) => s.adapters)).toEqual([
-    ["gitleaks"],
+    ["betterleaks"],
   ]);
   expect(config.code_scanning.policy.tree.map((s) => s.adapters)).toEqual([
     ["opengrep"],
   ]);
-  expect(config.secret_scanning.adapters.gitleaks.enabled).toBe(true);
+  expect(config.secret_scanning.adapters.betterleaks.enabled).toBe(true);
   expect(config.code_scanning.adapters.opengrep.enabled).toBe(true);
   expect(config.secret_scanning.adapters.custom).toEqual([]);
   expect(config.code_scanning.adapters.custom).toEqual([]);
@@ -226,7 +226,7 @@ test("per-kind sections reject invalid stages, duplicates and unknown keys", () 
   ).toThrow();
   expect(() =>
     parseConfig({
-      secret_scanning: { adapters: { gitleaks: { other: true } } },
+      secret_scanning: { adapters: { betterleaks: { other: true } } },
     }),
   ).toThrow();
   expect(() => parseConfig({ secret_scanning: { unknown: true } })).toThrow();
@@ -239,7 +239,7 @@ test("per-kind sections resolve custom module paths against the project root", a
       join(root, "revet-scanner.toml"),
       [
         "[secret_scanning]",
-        "policy = { mode = 'fallback-tree', tree = [{ id = 'primary', adapters = ['gitleaks'], require = 'all', on_failure = 'apply_fail_mode' }] }",
+        "policy = { mode = 'fallback-tree', tree = [{ id = 'primary', adapters = ['betterleaks'], require = 'all', on_failure = 'apply_fail_mode' }] }",
         "[[secret_scanning.adapters.custom]]",
         "name = 'my-adapter'",
         "module = './tools/adapter.ts'",

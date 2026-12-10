@@ -27,7 +27,7 @@ New files:
 - `apps/security-scanner/src/code-adapter.ts` — `CodeScanFinding`, `CodeScanInput`,
   `CodeScanResult`, `CodeScanContext`, `CodeScanAdapter`, severity normalization.
 - `apps/security-scanner/src/sarif.ts` — SARIF 2.1.0 document construction from findings.
-- `apps/security-scanner/src/code-adapters/gitleaks.ts` — gitleaks adapter.
+- `apps/security-scanner/src/code-adapters/betterleaks.ts` — betterleaks adapter.
 - `apps/security-scanner/src/code-adapters/opengrep.ts` — opengrep adapter.
 - `apps/security-scanner/src/binaries.ts` — per-platform cache dir, pinned versions, download +
   checksum verification.
@@ -99,7 +99,7 @@ maps `BLOCKER|CRITICAL|HIGH|MEDIUM|LOW|UNKNOWN|null` → `malware|critical|high|
 // new in src/config.ts
 export interface CodeScanningConfig {
   policy: { mode: "fallback-tree"|"quorum"|"all-required"|"any"; quorum_min: number; fatal_severities: Severity[]; warn_severities: Severity[]; tree: Stage[] };
-  adapters: { gitleaks?: ProviderConfig; kingfisher?: ProviderConfig; trufflehog?: ProviderConfig; custom: CustomProviderConfig[] };
+  adapters: { betterleaks?: ProviderConfig; kingfisher?: ProviderConfig; trufflehog?: ProviderConfig; custom: CustomProviderConfig[] };
 }
 export interface CodeScanningConfig { ... } // same for code_scanning with opengrep/semgrep/bearer/codex-security
 export const DEFAULT_CODE_SCANNING: CodeScanningConfig = { ... }; // same shape, opengrep default adapter
@@ -112,7 +112,7 @@ export function codeScanningConfig(config: ScannerConfig, kind: "secrets"|"code"
 - Custom adapters use an array-of-tables `[[secret_scanning.adapters.custom]]` /
   `[[code_scanning.adapters.custom]]`, same shape as `[adapters.custom]`. Module paths starting with
   `.` resolve relative to the project root (same rule as the dependency scanner).
-- Built-in adapter names are kind-scoped: secrets → `gitleaks|kingfisher|trufflehog`; code →
+- Built-in adapter names are kind-scoped: secrets → `betterleaks|kingfisher|trufflehog`; code →
   `opengrep|semgrep|bearer|codex-security`.
 - A `kind`-aware `enabledCodeAdapters(config, kind)` helper.
 
@@ -132,7 +132,7 @@ returns the right section per kind.
 ```ts
 // src/binaries.ts
 export interface BinarySpec { tool: string; version: string; url: string; sha256: string; }
-export const PINNED_BINARIES: Record<string, BinarySpec>; // gitleaks v8.x, opengrep v1.x, (+ kingfisher/trufflehog/semgrep/bearer/codex-security with best-effort pinned entries)
+export const PINNED_BINARIES: Record<string, BinarySpec>; // betterleaks v8.x, opengrep v1.x, (+ kingfisher/trufflehog/semgrep/bearer/codex-security with best-effort pinned entries)
 export function cacheDir(env: Record<string, string|undefined> = process.env, platform: string = process.platform): string;
 export function binaryPath(tool: string, env?: ..., platform?: ...): string | undefined; // null if not downloaded
 export async function downloadBinary(tool: string, options: { fetch?: typeof fetch; cacheDir?: string; env?: ...; platform?: ... }): Promise<string>; // returns path; verifies sha256
@@ -153,16 +153,16 @@ checksum mismatch throws; archive layout per platform.
 
 **Commit:** `feat(binaries): pinned binary downloads with checksum verification`
 
-## Task 4: Built-in adapters (gitleaks, opengrep)
+## Task 4: Built-in adapters (betterleaks, opengrep)
 
-**Files:** `src/code-adapters/gitleaks.ts` (new), `src/code-adapters/opengrep.ts` (new),
+**Files:** `src/code-adapters/betterleaks.ts` (new), `src/code-adapters/opengrep.ts` (new),
 `tests/code-adapters.test.ts` (new)
 
 **Interfaces:**
 
 ```ts
-// src/code-adapters/gitleaks.ts
-export const gitleaks: CodeScanAdapter = { scan: async (input, context, signal) => { ... } };
+// src/code-adapters/betterleaks.ts
+export const betterleaks: CodeScanAdapter = { scan: async (input, context, signal) => { ... } };
 // src/code-adapters/opengrep.ts
 export const opengrep: CodeScanAdapter = { scan: async (input, context, signal) => { ... } };
 ```
@@ -183,7 +183,7 @@ export const opengrep: CodeScanAdapter = { scan: async (input, context, signal) 
 (c) binary missing → error; (d) changed-files path → argv contains `--path`/file list;
 (e) non-zero exit → `complete: false`.
 
-**Commit:** `feat(adapters): gitleaks and opengrep adapters`
+**Commit:** `feat(adapters): betterleaks and opengrep adapters`
 
 ## Task 5: Scan orchestration (changed-files, policy, output)
 
@@ -301,7 +301,7 @@ verify `Finding[]` → SARIF + JSON summary; coverage-failure case → `complete
 
 **Files:** `tests/code-scan.integration.test.ts` (new)
 
-**Tests (RED first):** `tests/code-scan.integration.test.ts` — real gitleaks invocation against a
+**Tests (RED first):** `tests/code-scan.integration.test.ts` — real betterleaks invocation against a
 fixture repo with a planted secret (skip if binary missing); real opengrep invocation against a
 fixture repo (skip if binary missing); changed-files mode against a fixture repo with staged changes.
 
@@ -320,7 +320,7 @@ fixture repo (skip if binary missing); changed-files mode against a fixture repo
   later, that's a separate change.
 - v1 does not cache code-scan findings (files change constantly; subprocess invocation is fast).
 - `--changed` uses merge-base semantics (`<base>...HEAD`). Pre-commit hook uses `--cached`.
-- Binaries: `gitleaks` + `opengrep` pinned (full checksum table); `kingfisher`, `trufflehog`,
+- Binaries: `betterleaks` + `opengrep` pinned (full checksum table); `kingfisher`, `trufflehog`,
   `semgrep`, `bearer`, `codex-security` are selectable adapters with best-effort pinned checksums
   — if a checksum isn't available, the adapter still works when the binary is user-installed from
   PATH.

@@ -23,6 +23,10 @@ export interface CodeScanInput {
   repoRoot: string;
   files?: string[];
   signal: AbortSignal;
+  spawn?: (
+    argv: string[],
+    input: { cwd?: string; signal?: AbortSignal },
+  ) => Promise<{ stdout: string; stderr: string; exitCode: number }>;
 }
 
 export interface CodeScanResult {

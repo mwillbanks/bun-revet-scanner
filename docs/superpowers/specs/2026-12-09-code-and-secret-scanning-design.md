@@ -40,7 +40,7 @@ the canonical output for both.
 
 ## Approaches considered
 
-**A — external CLI adapters, SARIF in/out (picked).** All candidate tools (gitleaks, kingfisher,
+**A — external CLI adapters, SARIF in/out (picked).** All candidate tools (betterleaks, kingfisher,
 trufflehog, opengrep, semgrep, Bearer) already emit SARIF natively. Each adapter spawns the tool
 in a worker, hands it the target (repo or changed-file list), parses its SARIF, and normalizes it
 into a shared `CodeScanFinding`/`CodeScanResult` shape. Reuses the policy/worker/cache machinery
@@ -78,8 +78,8 @@ New adapter interface in `src/code-adapter.ts` (parallel to `src/adapter.ts`):
 
 ```ts
 export interface CodeScanFinding {
-  tool: string;            // e.g. "gitleaks"
-  ruleId: string;          // e.g. "gitleaks:generic-api-key"
+  tool: string;            // e.g. "betterleaks"
+  ruleId: string;          // e.g. "betterleaks:generic-api-key"
   severity?: "malware"|"critical"|"high"|"medium"|"low"|"unknown";
   file: string;            // path relative to repo root
   line?: number;
@@ -109,7 +109,7 @@ export interface CodeScanAdapter {
 
 **Per-kind registries**:
 
-- `secrets`: `gitleaks` (default), `kingfisher`, `trufflehog`, `custom`
+- `secrets`: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`
 - `code`: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`
 
 Custom adapters load from config (`[secret_scanning.adapters.custom]` / `[code_scanning.adapters.custom]`)
@@ -125,7 +125,7 @@ Two new config sections, each with its own policy tree (parallel to the dependen
 policy = { mode = "fallback-tree", quorum_min = 1,
            fatal_severities = ["malware", "critical", "high"],
            warn_severities = ["medium", "low"],
-           tree = [{ id = "primary", adapters = ["gitleaks"], require = "all", on_failure = "apply_fail_mode" }] }
+           tree = [{ id = "primary", adapters = ["betterleaks"], require = "all", on_failure = "apply_fail_mode" }] }
 
 [code_scanning]
 policy = { mode = "fallback-tree", quorum_min = 1,
@@ -133,7 +133,7 @@ policy = { mode = "fallback-tree", quorum_min = 1,
            warn_severities = ["medium", "low"],
            tree = [{ id = "primary", adapters = ["opengrep"], require = "all", on_failure = "apply_fail_mode" }] }
 
-[secret_scanning.adapters.gitleaks]
+[secret_scanning.adapters.betterleaks]
 enabled = true
 timeout_ms = 10000
 
@@ -159,7 +159,7 @@ Two modes, both supported:
    - Windows: `%LOCALAPPDATA%\\bun-revet-scanner` (respect `XDG_CACHE_HOME` if set)
 
    Path shape: `<cache>/bin/<tool>/<version>/<tool>`. Verify checksum against the published
-   release before use. Versions pinned in `src/binaries.ts` (e.g. `gitleaks v8.x`,
+   release before use. Versions pinned in `src/binaries.ts` (e.g. `betterleaks v8.x`,
    `opengrep v1.x`). Checksums verified before use.
 
 Downloads are explicit — never automatic on first `scan` invocation.
@@ -185,7 +185,7 @@ the JSON summary.
 - Resolve `git diff --name-only <base-ref>` (or `<base-ref>...HEAD` for merge-base semantics; pick
   `<base-ref>...HEAD` — standard pre-commit/pre-push behavior).
 - Exclude deleted files.
-- Pass the list to each adapter; adapters scan only those files (gitleaks/opengrep support
+- Pass the list to each adapter; adapters scan only those files (betterleaks/opengrep support
   path filtering — verify per tool; if a tool can't filter, the adapter passes the list to the
   tool's file-list flag or falls back to full-repo scan with a diagnostic that changed-files
   filtering is unsupported for that tool).
@@ -235,7 +235,7 @@ changed-files = commits since merge-base with the base branch (`origin/<default>
 - Unit tests (deterministic, virtual clocks): config parsing, changed-files resolution, SARIF
   normalization, binary-cache path resolution, policy evaluation, adapter registry, hook
   installation.
-- Integration tests (real server/process): gitleaks/opengrep invocation against fixture repos,
+- Integration tests (real server/process): betterleaks/opengrep invocation against fixture repos,
   SARIF output shape, download path (mocked HTTP or real small binary).
 - Changed-files mode: fixture repo with staged/unstaged changes.
 - Coverage ≥95% on authored scanner code.

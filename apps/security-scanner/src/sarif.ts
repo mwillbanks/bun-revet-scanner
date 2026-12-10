@@ -9,6 +9,37 @@ const SARIF_LEVELS: Record<CodeSeverity, "error" | "warning" | "note"> = {
   unknown: "note",
 };
 
+export function sarifResult(finding: CodeScanFinding): Record<string, unknown> {
+  return {
+    ruleId: finding.ruleId,
+    level: SARIF_LEVELS[finding.severity ?? "unknown"],
+    message: { text: finding.description },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: { uri: finding.file },
+          ...(finding.line !== undefined
+            ? {
+                region: {
+                  startLine: finding.line,
+                  ...(finding.column !== undefined
+                    ? { startColumn: finding.column }
+                    : {}),
+                  ...(finding.endLine !== undefined
+                    ? { endLine: finding.endLine }
+                    : {}),
+                  ...(finding.endColumn !== undefined
+                    ? { endColumn: finding.endColumn }
+                    : {}),
+                },
+              }
+            : {}),
+        },
+      },
+    ],
+  };
+}
+
 export function findingsToSarifResult(
   findings: CodeScanFinding[],
   tool: { name: string; version: string },
@@ -25,35 +56,27 @@ export function findingsToSarifResult(
             informationUri: `https://github.com/${tool.name}/${tool.name}`,
           },
         },
-        results: findings.map((finding) => ({
-          ruleId: finding.ruleId,
-          level: SARIF_LEVELS[finding.severity ?? "unknown"],
-          message: { text: finding.description },
-          locations: [
-            {
-              physicalLocation: {
-                artifactLocation: { uri: finding.file },
-                ...(finding.line !== undefined
-                  ? {
-                      region: {
-                        startLine: finding.line,
-                        ...(finding.column !== undefined
-                          ? { startColumn: finding.column }
-                          : {}),
-                        ...(finding.endLine !== undefined
-                          ? { endLine: finding.endLine }
-                          : {}),
-                        ...(finding.endColumn !== undefined
-                          ? { endColumn: finding.endColumn }
-                          : {}),
-                      },
-                    }
-                  : {}),
-              },
-            },
-          ],
-        })),
+        results: findings.map(sarifResult),
       },
     ],
+  };
+}
+
+export function buildMultiRunSarif(
+  runs: Array<{ tool: { name: string; version: string }; findings: CodeScanFinding[] }>,
+): Record<string, unknown> {
+  return {
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: runs.map((run) => ({
+      tool: {
+        driver: {
+          name: run.tool.name,
+          version: run.tool.version,
+          informationUri: `https://github.com/${run.tool.name}/${run.tool.name}`,
+        },
+      },
+      results: run.findings.map(sarifResult),
+    })),
   };
 }
