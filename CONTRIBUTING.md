@@ -9,17 +9,37 @@ Use virtual time and deferred completion in unit tests. Name real process and ne
 
 ## Releases
 
-Release Please manages the scanner workspace version and opens a release PR. Review and update
-`CHANGELOG.md` in that PR. After merge, the workflow validates the tagged source, packs and
-qualifies it, then publishes the same archive through npm trusted publishing with provenance.
+Release Please manages the scanner workspace version from Conventional Commit history and
+opens a release candidate PR on `main` (titled `chore: release bun-revet-scanner X.Y.Z`).
+It never rewrites the changelog (`skip-changelog`): entries are curated by hand. While a
+candidate PR is open, Release Please leaves its branch untouched; merge `main` into the
+candidate when it needs newer changes.
+
+Every change PR records its entry in the same PR:
+
+- Add one concise entry per full PR to `CHANGELOG.md` under `[Unreleased]`, grouped under
+  `###` headings.
+- Mirror the entry in the docs release notes (`apps/docs/content/releases.md`) with more
+  detail. Docs deploy on every push to `main`, so the unreleased docs section previews the
+  next release.
+- Keep squash-merge PR titles conventional (`feat:`, `fix:`, `ci:`, …). A free-text title
+  makes Release Please propose the wrong version bump.
+
+On the release candidate PR, curate before merging: keep an empty `[Unreleased]` heading,
+move its entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading in `CHANGELOG.md`, mirror the released body exactly in
+the docs release notes, and run `bun scripts/release-notes.ts check` (also part of
+`bun run verify`). Merging the candidate is the approval gate. Release Please then creates
+the tag and a draft GitHub release; the workflow renders the reviewed notes from the tag,
+validates the tagged source, packs and qualifies the exact archive, publishes it through
+npm trusted publishing with provenance, and only then publishes the GitHub release.
 
 Enable GitHub Actions for Pages and immutable GitHub releases. Authorize Release Please to
 create pull requests. Configure npm trusted publishing for `mwillbanks/bun-revet-scanner`,
-workflow `release.yml`, and allow direct publish.
+workflow `release.yml`, and allow direct publish. Never add a long-lived npm token to this
+repository's CI.
 
 For the first publication, wait for CI on the exact commit. Create the matching draft GitHub
 release and tag. Run Release with `qualify_only` to obtain the tested archive. If the npm package
 does not yet exist, an authenticated maintainer must publish that archive once using npm's first
 publication flow. Then add the trusted publisher and rerun Release. The workflow verifies that
 the existing package matches the archive before publishing the immutable GitHub release.
-Never add a long-lived npm token to this repository's CI.

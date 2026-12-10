@@ -156,10 +156,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<void> {
     ),
   );
   for (const page of pages) {
-    const file =
-      page.slug === "releases"
-        ? resolve(project, page.file)
-        : resolve(project, "content", page.file);
+    const file = resolve(project, "content", page.file);
     const source = await Bun.file(file).text();
     const render = (markdown: string) =>
       rewriteContent(

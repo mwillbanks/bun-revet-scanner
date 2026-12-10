@@ -65,7 +65,7 @@ export const pages = [
   {
     slug: "releases",
     title: "Releases",
-    file: "../../CHANGELOG.md",
+    file: "releases.md",
     section: "Support",
   },
 ] as const;

@@ -15,3 +15,28 @@ must prefix test commands with `AGENT=1` for agent-oriented output, for example
 Use virtual clocks or deferred completion in unit tests and helpers. Keep tests that start a real
 server or process in the integration suite. Keep credentials and raw provider errors out of output.
 Do not publish packages, change repository settings, or deploy Pages without authorization.
+
+Release Please proposes releases from Conventional Commit history, so keep squash-merge PR
+titles conventional (`feat:`, `fix:`, `ci:`, …); a free-text squash title silently downgrades
+the proposed version bump.
+
+## Release checklist
+
+- Record user-facing changes in `CHANGELOG.md` under `[Unreleased]` in the same PR as the
+  change: one concise entry per full PR, grouped under `###` headings. Never leave a merged
+  PR without an entry.
+- Mirror every `[Unreleased]` changelog entry in the docs release notes
+  (`apps/docs/content/releases.md`), where the unreleased entries may carry more detail.
+  A push to `main` republishes the docs, so the unreleased docs section is the public
+  preview of the next release.
+- On the release PR, curate `CHANGELOG.md`: keep an empty `[Unreleased]` heading, move its
+  entries under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and mirror the released body exactly in the docs
+  release notes. Release Please leaves the candidate branch in place while the PR is open;
+  merge `main` into the candidate when it needs newer changes.
+- Run `bun scripts/release-notes.ts check` on the release candidate (it also runs as part of
+  `bun run verify`). Do not configure Release Please to rewrite reviewed sources
+  (`skip-changelog` stays on).
+- Merging the release PR is the approval gate: Release Please then creates the tag and a
+  draft GitHub release, and the workflow renders the reviewed notes from the tag, qualifies
+  the exact archive, publishes it to npm through trusted publishing with provenance, and
+  only then publishes the GitHub release. Never add a long-lived npm token.

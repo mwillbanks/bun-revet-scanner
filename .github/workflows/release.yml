@@ -75,7 +75,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
-          bun scripts/release-notes.ts "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+          bun scripts/release-notes.ts render "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
       - run: bun ci --ignore-scripts
       - run: bun run verify
         env:
