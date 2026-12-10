@@ -164,6 +164,16 @@ describe("findingsToSarifResult", () => {
     expect(opengrep.runs[0].tool.driver.informationUri).toBe(
       "https://github.com/opengrep/opengrep",
     );
+    // Inherited object properties must not be treated as known tools.
+    for (const name of ["__proto__", "constructor", "toString"]) {
+      const inherited = findingsToSarifResult([finding()], {
+        name,
+        version: "1.0.0",
+      }) as Record<string, any>;
+      expect(inherited.runs[0].tool.driver).not.toHaveProperty(
+        "informationUri",
+      );
+    }
   });
 
   test("findingsToSarifResult is a single-run buildMultiRunSarif", () => {

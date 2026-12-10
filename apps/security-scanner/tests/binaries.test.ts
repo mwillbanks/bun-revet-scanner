@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   binaryPath,
   downloadBinary,
@@ -101,6 +101,10 @@ describe("binaryPath", () => {
       "cache-root\\bun-revet-scanner\\bin\\betterleaks\\1.10.1\\betterleaks.exe";
     try {
       const content = Buffer.from("cached-binary");
+      // Bun.write does not create parent directories; on Windows the
+      // backslash candidate is a real nested path. On POSIX it is a
+      // single file in "." and mkdir of "." is a no-op.
+      await mkdir(dirname(winCandidate), { recursive: true });
       await Bun.write(winCandidate, content);
       const specSha = PINNED_BINARIES.betterleaks?.["win32-x64"]?.sha256;
       expect(specSha).toBeString();
@@ -119,6 +123,7 @@ describe("binaryPath", () => {
     } finally {
       await rm(winCandidate, { force: true });
       await rm(`${winCandidate}.sha256`, { force: true });
+      await rm("cache-root", { recursive: true, force: true });
     }
   });
   test("returns a cached archive binary only when its sidecar verifies", async () => {

@@ -84,7 +84,9 @@ export function buildMultiRunSarif(
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     runs: runs.map((run) => {
-      const informationUri = INFORMATION_URIS[run.tool.name];
+      const informationUri = Object.hasOwn(INFORMATION_URIS, run.tool.name)
+        ? INFORMATION_URIS[run.tool.name]
+        : undefined;
       return {
         tool: {
           driver: {
