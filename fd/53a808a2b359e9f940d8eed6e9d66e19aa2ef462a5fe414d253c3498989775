@@ -1,0 +1,54 @@
+apps/security-scanner/src/code-scan.ts
+  s_9a9e156e2e4a05::t_ecfc08f54ddb6e 121-127,146,150,325,328-329,336
+apps/security-scanner/src/code-adapters/shared.ts
+  s_931dda73331516::t_d7b123003b089f 25,61-63
+.github/secret_scanning.yml
+  h_0d88d2d82561a7 7
+apps/security-scanner/tests/deps-scan.test.ts
+  s_9a9e156e2e4a05::t_19e2f68216cdb4 2
+apps/security-scanner/src/cli.ts
+  s_9a9e156e2e4a05::t_9dd0c3fbabdaa3 744,762,789-805,814-815,819-820,824-825
+apps/security-scanner/src/binaries.ts
+  h_0d88d2d82561a7 20,36,44,52,60,68,76,83,85-86,91,93-94,99,101-102,107,109-110,115,117-118,255-262
+apps/security-scanner/src/config.ts
+  h_0d88d2d82561a7 336-340,442-444
+apps/security-scanner/tests/binaries.test.ts
+  h_0d88d2d82561a7 120-236
+apps/security-scanner/tests/cli-scan.test.ts
+  h_0d88d2d82561a7 67-190
+apps/security-scanner/tests/code-adapters.test.ts
+  h_0d88d2d82561a7 52,177-257
+apps/security-scanner/tests/code-scan-extra.test.ts
+  h_0d88d2d82561a7 1-358
+apps/security-scanner/tests/sarif.test.ts
+  h_0d88d2d82561a7 2,6-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd53a808a2b359e9f940d8eed6e9d66e19aa2ef462a5fe414d253c3498989775",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  },
+  "sessions": {
+    "s_931dda73331516": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "76d6b17d-ad5f-4f1f-9902-e140e56d3a90",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_9a9e156e2e4a05": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "06530d69-2a86-4fbe-b258-127bdf9b256e",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
