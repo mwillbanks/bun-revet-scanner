@@ -38,6 +38,14 @@ describe("pinned binary downloads", () => {
       stderr: "pipe",
     });
     expect(proc.exitCode).toBe(0);
+    // Second call must integrity-verify the cached (extracted) binary and
+    // return the same path rather than trusting the cache entry blindly.
+    const cached = await downloadBinary("betterleaks", {
+      cacheDir: root,
+      platform,
+      arch,
+    });
+    expect(cached).toBe(path);
   }, 120_000);
 
   test("downloads, verifies, and runs the real opengrep binary", async () => {
@@ -69,5 +77,11 @@ describe("pinned binary downloads", () => {
       stderr: "pipe",
     });
     expect(proc.exitCode).toBe(0);
+    const cached = await downloadBinary("opengrep", {
+      cacheDir: root,
+      platform,
+      arch,
+    });
+    expect(cached).toBe(path);
   }, 120_000);
 });

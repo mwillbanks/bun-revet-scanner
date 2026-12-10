@@ -32,9 +32,11 @@ export const opengrep: CodeScanAdapter = {
     const targets = input.files ?? [input.repoRoot];
     argv.push(...targets);
     let stdout = "";
+    let exitCode = 0;
     try {
       const out = await spawn(argv, { cwd: input.repoRoot, signal });
       stdout = out.stdout;
+      exitCode = out.exitCode;
     } catch (error) {
       throw new Error(
         `Failed to run opengrep: ${error instanceof Error ? error.message : String(error)}`,
@@ -44,7 +46,8 @@ export const opengrep: CodeScanAdapter = {
     return {
       findings: parsed.findings,
       sarif: parsed.sarif,
-      complete: parsed.complete,
+      // A non-zero exit means a fatal/partial scan even if SARIF was emitted.
+      complete: parsed.complete && exitCode === 0,
     };
   },
 };

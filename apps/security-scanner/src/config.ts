@@ -336,11 +336,17 @@ function kindProvider(value: unknown, custom = false): ProviderConfig {
 function parseKindScanning(
   provided: unknown,
   kind: "secrets",
+  hasExplicitTree?: boolean,
 ): SecretScanningConfig;
-function parseKindScanning(provided: unknown, kind: "code"): CodeScanningConfig;
+function parseKindScanning(
+  provided: unknown,
+  kind: "code",
+  hasExplicitTree?: boolean,
+): CodeScanningConfig;
 function parseKindScanning(
   provided: unknown,
   kind: "secrets" | "code",
+  hasExplicitTree = false,
 ): KindScanningConfig {
   const defaults =
     kind === "secrets"
@@ -453,13 +459,40 @@ function parseKindScanning(
   )
     throw new Error("Duplicate adapter name");
   if (!names.length) throw new Error("Enable at least one adapter");
+  // Mirror the dependency default-tree rebuild: without an explicit tree,
+  // a disabled default adapter would leave the default tree referencing a
+  // disabled adapter, so rebuild it from the enabled adapters (first as
+  // primary, the rest as a fallback secondary).
+  if (!hasExplicitTree && !adapters[allowedAdapters[0]!]?.enabled) {
+    const [first, ...rest] = names;
+    const defaultStage = defaults.policy.tree[0]!;
+    policy.tree = rest.length
+      ? [
+          {
+            ...defaultStage,
+            adapters: [first!],
+            on_failure: "fallback_to:secondary",
+          },
+          {
+            id: "secondary",
+            adapters: rest,
+            require: "any",
+            on_failure: "apply_fail_mode",
+          },
+        ]
+      : [
+          {
+            ...defaultStage,
+            adapters: [first!],
+            on_failure: "apply_fail_mode",
+          },
+        ];
+  }
   if (policy.mode === "quorum" && policy.quorum_min > names.length)
     throw new Error("Impossible quorum");
   if (policy.mode !== "fallback-tree") {
-    for (const stage of policy.tree) {
-      if (stage.adapters.some((name) => !names.includes(name)))
-        throw new Error("Stage references a missing or disabled adapter");
-    }
+    // The tree is unused outside fallback-tree mode (scanCode runs the
+    // enabled adapters directly), so do not validate its stage references.
     return kindConfig as KindScanningConfig;
   }
   const stages = policy.tree;
@@ -484,6 +517,8 @@ function parseKindScanning(
     stage = stages.find((item) => item.id === next);
     if (!stage) throw new Error("Missing fallback stage");
   }
+  if (visited.size !== stages.length)
+    throw new Error("Unreachable policy stage");
   return kindConfig as KindScanningConfig;
 }
 
@@ -511,6 +546,17 @@ export function enabledCodeAdapters(
   return names;
 }
 
+function hasExplicitKindTree(section: unknown): boolean {
+  if (!section || typeof section !== "object" || Array.isArray(section))
+    return false;
+  const policy = (section as Record<string, unknown>).policy;
+  return (
+    !!policy &&
+    typeof policy === "object" &&
+    !Array.isArray(policy) &&
+    Object.hasOwn(policy, "tree")
+  );
+}
 export function parseConfig(input: unknown = {}): ScannerConfig {
   const provided = object(input, "configuration");
   const raw = merge(
@@ -633,8 +679,16 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
       errors: boolean(t.errors, "telemetry.errors"),
       headers,
     },
-    secret_scanning: parseKindScanning(raw.secret_scanning, "secrets"),
-    code_scanning: parseKindScanning(raw.code_scanning, "code"),
+    secret_scanning: parseKindScanning(
+      raw.secret_scanning,
+      "secrets",
+      hasExplicitKindTree(provided.secret_scanning),
+    ),
+    code_scanning: parseKindScanning(
+      raw.code_scanning,
+      "code",
+      hasExplicitKindTree(provided.code_scanning),
+    ),
   };
   if (t.endpoint !== undefined) {
     const endpoint = new URL(text(t.endpoint, "telemetry.endpoint"));

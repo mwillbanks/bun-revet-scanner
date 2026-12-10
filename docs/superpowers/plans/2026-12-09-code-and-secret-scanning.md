@@ -98,6 +98,10 @@ export interface CodeScanAdapter {
   ): Promise<CodeScanResult>;
 }
 export function normalizeSeverity(value: unknown): CodeSeverity;
+```
+
+```ts
+// src/sarif.ts
 export function findingsToSarifResult(
   findings: CodeScanFinding[],
   tool: { name: string; version: string },
@@ -121,13 +125,15 @@ maps `BLOCKER|CRITICAL|HIGH|MEDIUM|LOW|UNKNOWN|null` → `malware|critical|high|
 
 ```ts
 // new in src/config.ts
-export interface CodeScanningConfig {
+export interface SecretScanningConfig {
   policy: { mode: "fallback-tree"|"quorum"|"all-required"|"any"; quorum_min: number; fatal_severities: Severity[]; warn_severities: Severity[]; tree: Stage[] };
   adapters: { betterleaks?: ProviderConfig; kingfisher?: ProviderConfig; trufflehog?: ProviderConfig; custom: CustomProviderConfig[] };
 }
 export interface CodeScanningConfig { ... } // same for code_scanning with opengrep/semgrep/bearer/codex-security
+export const DEFAULT_SECRET_SCANNING: SecretScanningConfig = { ... }; // same shape, betterleaks default adapter
 export const DEFAULT_CODE_SCANNING: CodeScanningConfig = { ... }; // same shape, opengrep default adapter
-export function codeScanningConfig(config: ScannerConfig, kind: "secrets"|"code"): CodeScanningConfig;
+export function codeScanningConfig(config: ScannerConfig, kind: "secrets"): SecretScanningConfig;
+export function codeScanningConfig(config: ScannerConfig, kind: "code"): CodeScanningConfig;
 ```
 
 - `parseConfig` gains optional `[secret_scanning]` / `[code_scanning]` tables. Same validation rules
@@ -140,7 +146,7 @@ export function codeScanningConfig(config: ScannerConfig, kind: "secrets"|"code"
   `opengrep|semgrep|bearer|codex-security`.
 - A `kind`-aware `enabledCodeAdapters(config, kind)` helper.
 
-**Tests (RED first):** `tests/config.test.ts` additions — defaults from `DEFAULT_CODE_SCANNING`;
+**Tests (RED first):** `tests/config.test.ts` additions — defaults from `DEFAULT_SECRET_SCANNING` / `DEFAULT_CODE_SCANNING`;
 TOML with `[secret_scanning]` + `[[secret_scanning.adapters.custom]]` parses correctly; invalid
 stage references throw; duplicate custom names throw; custom module path resolution; `codeScanningConfig`
 returns the right section per kind.
@@ -233,7 +239,7 @@ export interface CodeScanResult2 { // renamed: CodeScanOutput
 }
 export async function resolveChangedFiles(repoRoot: string, base: string, git?: (args: string[]) => Promise<string>): Promise<string[]>;
 export async function scanCode(kind: "secrets"|"code", input: CodeScanInput, config: ScannerConfig, deps?: {...}): Promise<CodeScanResult>;
-export function formatOutput(result: CodeScanResult, format: "sarif"|"json"|"both", context: { isCI: boolean; isAgent: boolean; interactive: boolean }): { text: string; writePath?: string };
+export function formatOutput(result: CodeScanResult, context: { kind: "secrets"|"code"|"deps"; isCI: boolean; isAgent: boolean; interactive: boolean; output?: string }, format: "sarif"|"json"|"both"): { text: string; sarifOutput: string };
 ```
 
 - `resolveChangedFiles`: `git diff --name-only <base>...HEAD` (merge-base), exclude deleted files
@@ -242,8 +248,11 @@ export function formatOutput(result: CodeScanResult, format: "sarif"|"json"|"bot
   fallback-tree/quorum/all-required/any); runs each adapter via `WorkerRunner`-equivalent in-process
   runner (no worker for v1 — see ruling); normalizes findings; builds SARIF via `findingsToSarifResult`;
   respects `fail_mode` (open/closed) and `fail-on-findings` (fatal findings → exit 1).
-- `formatOutput`: SARIF → stdout (default, agent/CI) or path (`.revet/sarif/<kind>-<timestamp>.sarif`);
-  JSON → summary line + per-finding lines; both → SARIF to output + JSON summary to stdout.
+- `formatOutput(result, context, format)` returns `{ text, sarifOutput }`: SARIF → stdout
+  (agent/CI and other noninteractive runs) or path (interactive terminal default
+  `.revet/sarif/<kind>-<timestamp>.sarif`, or `--output`); JSON → a single valid JSON document
+  of findings and scan metadata, honoring `--output`; both → SARIF to its output plus the JSON
+  document.
 
 **Tests (RED first):** `tests/code-scan.test.ts` — `resolveChangedFiles` with a fixture git repo
 (staged/unstaged/deleted files); `scanCode` policy evaluation (fallback-tree primary-failure→secondary,
@@ -280,10 +289,12 @@ export function uninstallHook(
 - `scan` subcommand in `src/cli.ts`: parse args (`--kind`, `--changed`, `--format`, `--output`,
   `--download-binaries`, `--fail-on-findings|--no-fail-on-findings`), call `scanCode`/`scanDeps`,
   format output, return exit code.
-- `hook` subcommand: `hook install --kind <kind> [--mode pre-commit|pre-push]`,
+- `hook` subcommand: `hook install --kind <kind> [--mode pre-commit|pre-push]` installs only the
+  selected mode (default `pre-commit`); run it twice with each mode to install both hooks.
   `hook uninstall --kind <kind> [--mode ...]`.
 - Pre-commit hook: `git diff --cached --name-only --diff-filter=d` → changed files; pre-push hook:
-  `git diff --name-only <base>...HEAD` where `<base>` = merge-base with the push target.
+  `git diff --name-only <base>...HEAD` where `<base>` is the merge-base with the push target read
+  from Git's pre-push stdin ref, falling back to the branch upstream (`@{upstream}`).
 - Exit codes: 0 = clean/warn-only; 1 = fatal findings or coverage failure (fail-closed); 2 = usage error.
 
 **Tests (RED first):** `tests/cli-scan.test.ts` — arg parsing (missing `--kind` → usage error;
@@ -304,14 +315,19 @@ export async function scanDeps(
   input: { packages: ResolvedInput[] },
   config: ScannerConfig,
   deps?: ScanDependencies,
-): Promise<{ findings: Finding[]; sarif: unknown; complete: boolean }>;
+): Promise<{
+  findings: CodeScanFinding[];
+  sarif: unknown;
+  complete: boolean;
+  failOnFindings: boolean;
+}>;
 ```
 
 - Runs `scanPackages` (the existing dependency scanner), converts `Finding[]` → `CodeScanFinding[]`
   (ruleId = finding id, file = package name, severity preserved) and builds SARIF.
 
 **Tests (RED first):** `tests/deps-scan.test.ts` — with a mock `runner`, feed a batch of packages,
-verify `Finding[]` → SARIF + JSON summary; coverage-failure case → `complete: false`.
+verify `Finding[]` → normalized `CodeScanFinding[]` + SARIF + JSON document; coverage-failure case → `complete: false`.
 
 **Commit:** `feat(scan): deps kind for the scan subcommand`
 
@@ -323,9 +339,13 @@ verify `Finding[]` → SARIF + JSON summary; coverage-failure case → `complete
 `apps/security-scanner/skills/troubleshoot-revet/SKILL.md` (modify),
 `apps/docs/tests/docs.test.ts` (extend)
 
-- `action.yml`: composite action — `actions/checkout@v4`, `oven-sh/setup-bun@v2`, `bun install`,
-  `bun-revet-scanner scan --kind ${{ inputs.kind }} [--changed ${{ inputs.base }}] --format
-${{ inputs.format }} --output $GITHUB_WORKSPACE/revet-results.sarif [--no-fail-on-findings]`.
+- `action.yml`: composite action — `actions/checkout@v4`, `oven-sh/setup-bun@v2`,
+  `bun install --cwd "$GITHUB_ACTION_PATH" --ignore-scripts` (action bundle only, never the
+  consuming repo), a guarded fetch of the `base` ref/history for shallow checkouts, then the
+  action-path CLI (`bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" scan ...`) run
+  from `$GITHUB_WORKSPACE`. All inputs reach the shell only through the step `env:` block
+  (quoted `"$INPUT_KIND"` etc.); add `--download-binaries` when that input is true (default),
+  `--changed` when base is set, and `--no-fail-on-findings` when fail-on-findings is not true.
   SARIF upload left to the consumer's workflow.
 - README/docs: new `scan`/`hook` sections, `[secret_scanning]`/`[code_scanning]` config docs,
   SARIF output docs, hook docs, action usage.

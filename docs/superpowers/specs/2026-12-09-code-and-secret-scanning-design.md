@@ -116,8 +116,8 @@ export interface CodeScanAdapter {
 - `secrets`: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`
 - `code`: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`
 
-Custom adapters load from config (`[secret_scanning.adapters.custom]` / `[code_scanning.adapters.custom]`)
-as `name` + `module` + `options` — the same shape as the existing `[adapters.custom]`, but scoped per
+Custom adapters load from config (`[[secret_scanning.adapters.custom]]` / `[[code_scanning.adapters.custom]]`,
+array-of-tables) as `name` + `module` + `options` — the same shape as the existing `[adapters.custom]`, but scoped per
 kind. The custom module must export a `CodeScanAdapter` (or a default export shaped like one).
 
 ### Config
@@ -141,13 +141,13 @@ policy = { mode = "fallback-tree", quorum_min = 1,
 enabled = true
 timeout_ms = 10000
 
-[secret_scanning.adapters.custom]
+[[secret_scanning.adapters.custom]]
 name = "my-secret-adapter"
 module = "./tools/secret-adapter.ts"
 options = {}
 ```
 
-Same shape for `[code_scanning.adapters.*]`. Adapters reuse the existing `ProviderConfig` shape
+Same shape for `[[code_scanning.adapters.custom]]` and the other per-kind adapter tables. Adapters reuse the existing `ProviderConfig` shape
 (`enabled`, `timeout_ms`, `batch_size`, `retries`). Fail mode and fail-on-findings semantics mirror
 the dependency scanner (`fail_mode = "open" | "closed"`).
 
@@ -173,14 +173,15 @@ Downloads are explicit — never automatic on first `scan` invocation.
 SARIF 2.1.0 is canonical. The CLI writes it either to **stdout** or to a **path**:
 
 - Default: stdout.
-- Context-aware: `AI_AGENT=1` or `CI=true` → stdout.
-- Otherwise (interactive, non-CI, non-agent): write to `.revet/sarif/<kind>-<timestamp>.sarif`
+- Context-aware: `AI_AGENT=1` or `CI=true` → stdout, as do other noninteractive/piped runs.
+- Otherwise (interactive terminal only): write to `.revet/sarif/<kind>-<timestamp>.sarif`
   and print a short summary to stdout.
-- `--output <path>` forces a path; `--format json` writes normalized JSON; `--format both` writes
-  SARIF to stdout/path + JSON summary to stdout.
+- `--output <path>` forces a path and is honored by every format; `--format json` emits a single
+  valid JSON document containing the findings and scan metadata (to stdout, or to `--output`);
+  `--format both` writes SARIF to stdout/path plus that JSON document.
 
 GitHub Actions consume stdout directly (`--format sarif` + redirect). Pre-commit hooks consume
-the JSON summary.
+the JSON document.
 
 ### Changed-files mode
 
@@ -214,11 +215,31 @@ runs:
   steps:
     - uses: actions/checkout@v4
     - uses: oven-sh/setup-bun@v2
-    - run: bun install
-    - run: bun-revet-scanner scan --kind ${{ inputs.kind }} ${{ inputs.base != '' && format('--changed {0}', inputs.base) || '' }} --format ${{ inputs.format }} --output $GITHUB_WORKSPACE/revet-results.sarif ${{ inputs.fail-on-findings == 'false' && '--no-fail-on-findings' || '' }}
+    # Install the action bundle under $GITHUB_ACTION_PATH with lifecycle
+    # scripts disabled; never install the consuming repo. Inputs reach the
+    # shell only via the step env block (shown schematically below).
+    - run: bun install --cwd "$GITHUB_ACTION_PATH" --ignore-scripts
+    - env:
+        {
+          INPUT_KIND: "${{ inputs.kind }}",
+          INPUT_BASE: "${{ inputs.base }}",
+          INPUT_FORMAT: "${{ inputs.format }}",
+          INPUT_FAIL_ON_FINDINGS: "${{ inputs.fail-on-findings }}",
+          INPUT_DOWNLOAD_BINARIES: "${{ inputs.download-binaries }}",
+        }
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        # fetch $INPUT_BASE history/ref if the shallow checkout lacks it
+        args=(scan --kind "$INPUT_KIND" --format "$INPUT_FORMAT" --output "$GITHUB_WORKSPACE/revet-results.sarif")
+        [ -n "$INPUT_BASE" ] && args+=(--changed "$INPUT_BASE")
+        [ "$INPUT_DOWNLOAD_BINARIES" = "true" ] && args+=(--download-binaries)
+        [ "$INPUT_FAIL_ON_FINDINGS" != "true" ] && args+=(--no-fail-on-findings)
+        bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" "${args[@]}"
 ```
 
-The action bundles: checkout, Bun setup, `bun install` of the scanner, and the scan. The
+The action bundles: checkout, Bun setup, `bun install --ignore-scripts` of the action bundle
+under `$GITHUB_ACTION_PATH`, a guarded fetch of the `base` ref/history (so `base: main` resolves
+from a shallow checkout), and the scan run from `$GITHUB_WORKSPACE` via the action-path CLI. The
 SARIF upload step (e.g. `github/codeql-action/upload-sarif`) is **left to the consumer's
 workflow** — the action emits the SARIF file and the consumer's workflow uploads it. The action
 ships with relevant config (e.g. a minimal `revet-scanner.toml` snippet in the action's docs)
@@ -226,15 +247,18 @@ so it's installable on a repo.
 
 ### Pre-commit / pre-push hooks
 
-`bun-revet-scanner hook install` — writes a `.git/hooks/pre-commit` (and `pre-push`) that runs:
+`bun-revet-scanner hook install` installs only the selected mode (default `pre-commit`); pass
+`--mode pre-push` for the push hook, `--kind code` for a code-scanning hook, or run both
+invocations to install both hooks. Each writes a `.git/hooks/<mode>` that runs:
 
 ```sh
 bun-revet-scanner scan --kind secrets --changed <base> --format json
 ```
 
 For pre-commit, changed-files = staged files (`git diff --cached --name-only`); for pre-push,
-changed-files = commits since merge-base with the base branch (`origin/<default>...HEAD` or
-`<base-ref>`). Hooks fail the commit/push on fatal findings per policy.
+the hook reads the push target from Git's pre-push stdin ref and changed-files = commits since
+the merge-base with that target, falling back to the branch upstream (`@{upstream}`) when no
+push ref is available. Hooks fail the commit/push on fatal findings per policy.
 
 ### Testing
 

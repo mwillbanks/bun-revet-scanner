@@ -37,7 +37,7 @@ For full configuration, see the [documentation](https://mwillbanks.github.io/bun
 
 ## Scan
 
-Run code, secret, or dependency scans directly from the CLI and export SARIF or a JSON summary:
+Run code, secret, or dependency scans directly from the CLI and export SARIF or a JSON document:
 
 ```sh
 # Full code scan (default: opengrep)
@@ -47,7 +47,7 @@ bun run bun-revet-scanner scan --kind code
 bun run bun-revet-scanner scan --kind secrets --changed main
 
 # Explicit file list (used by pre-commit hooks)
-bun run bun-revet-scanner scan --kind code --files "src/a.ts\nsrc/b.ts"
+bun run bun-revet-scanner scan --kind code --files "$(printf 'src/a.ts\nsrc/b.ts')"
 
 # Dependency scan (reads the project lockfile)
 bun run bun-revet-scanner scan --kind deps
@@ -59,11 +59,11 @@ Options:
 - `--changed <base>` — scan only files changed since `<base>` (merge-base semantics, excludes deleted files).
 - `--files <list>` — scan an explicit newline-separated file list (mutually exclusive with `--changed`).
 - `--format sarif|json|both` — output format (default `both`).
-- `--output <path>` — write SARIF to `<path>` instead of stdout.
+- `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
 - `--download-binaries` — download pinned binaries (betterleaks, opengrep) before scanning.
 - `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
 
-SARIF defaults to stdout when `AI_AGENT=1` or `CI=true`, otherwise to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
+`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
 
 ### Secret and code scanning configuration
 
@@ -100,11 +100,11 @@ bun run bun-revet-scanner hook install --kind code --mode pre-push
 bun run bun-revet-scanner hook uninstall --kind secrets --mode pre-commit
 ```
 
-The pre-commit hook scans staged files; the pre-push hook scans files changed since the merge-base with the push target. Hooks are marked as managed by the scanner and are never overwritten without consent.
+The pre-commit hook scans staged files; the pre-push hook reads the push target from Git's pre-push stdin ref and scans files changed since the merge-base with that target, falling back to the branch's upstream (`@{upstream}`) when no push ref is available. Hooks are marked as managed by the scanner and are never overwritten without consent.
 
 ## GitHub Action
 
-A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, runs the scan, and writes SARIF to `revet-results.sarif`:
+A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so shallow checkouts can resolve it, downloads the pinned binaries by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes SARIF to `revet-results.sarif`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0

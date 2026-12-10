@@ -1,14 +1,65 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main } from "../src/cli.ts";
+import {
+  main,
+  materializeStagedSnapshot,
+  parseNulSeparated,
+} from "../src/cli.ts";
 
 const roots: string[] = [];
 function project(): string {
   const root = mkdtempSync(join(tmpdir(), "revet-cli-scan-"));
   roots.push(root);
   return root;
+}
+
+function git(root: string, ...args: string[]): void {
+  execFileSync("git", ["-C", root, ...args], { stdio: "pipe" });
+}
+
+function initGit(root: string): void {
+  git(root, "init", "-q");
+  git(root, "config", "user.email", "test@example.invalid");
+  git(root, "config", "user.name", "Revet Test");
+  git(root, "config", "commit.gpgsign", "false");
+}
+
+function commitFile(root: string, name: string, content: string): void {
+  writeFileSync(join(root, name), content);
+  git(root, "add", name);
+  git(root, "commit", "-q", "-m", "seed");
+}
+
+async function captureConsole(
+  run: () => Promise<number>,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const originalLog = console.log;
+  const originalError = console.error;
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  console.log = (...args: unknown[]) => {
+    stdout.push(args.map(String).join(" "));
+  };
+  console.error = (...args: unknown[]) => {
+    stderr.push(args.map(String).join(" "));
+  };
+  try {
+    const code = await run();
+    return { code, stdout: stdout.join("\n"), stderr: stderr.join("\n") };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
 }
 
 afterEach(() => {
@@ -55,13 +106,139 @@ describe("scan subcommand", () => {
     expect(code).not.toBe(2);
   });
 
-  test("--output with a path parses", async () => {
+  test("--output with a path parses and writes under root", async () => {
     const root = project();
+    const output = join(root, "out.sarif");
     const code = await main(
-      ["scan", "--kind", "secrets", "--output", "out.sarif"],
+      ["scan", "--kind", "secrets", "--output", output],
       root,
     );
     expect(code).not.toBe(2);
+    expect(existsSync(output)).toBe(true);
+    const parsed = JSON.parse(readFileSync(output, "utf8")) as {
+      version?: string;
+    };
+    expect(parsed.version).toBe("2.1.0");
+  });
+
+  test("empty --files is a clean no-op (adapters not invoked)", async () => {
+    const root = project();
+    for (const files of ["", "  \n  "]) {
+      const code = await main(
+        ["scan", "--kind", "secrets", "--files", files],
+        root,
+      );
+      expect(code).toBe(0);
+    }
+  });
+
+  test("empty --changed is a clean no-op", async () => {
+    const root = project();
+    initGit(root);
+    commitFile(root, "a.ts", "export const a = 1;\n");
+    const code = await main(
+      ["scan", "--kind", "secrets", "--changed", "HEAD"],
+      root,
+    );
+    expect(code).toBe(0);
+  });
+
+  test("--staged with nothing staged is a clean no-op", async () => {
+    const root = project();
+    initGit(root);
+    commitFile(root, "a.ts", "export const a = 1;\n");
+    const code = await main(["scan", "--kind", "secrets", "--staged"], root);
+    expect(code).toBe(0);
+  });
+
+  test("--staged and --files together are a usage error", async () => {
+    const root = project();
+    const code = await main(
+      ["scan", "--kind", "secrets", "--staged", "--files", "a.ts"],
+      root,
+    );
+    expect(code).toBe(2);
+  });
+
+  test("materializeStagedSnapshot captures index content, not the working tree", async () => {
+    const root = project();
+    initGit(root);
+    commitFile(root, "a.ts", "export const a = 1;\n");
+    writeFileSync(join(root, "secret.ts"), "const token = 'staged-secret';\n");
+    git(root, "add", "secret.ts");
+    // Working-tree edit after staging must not leak into the snapshot.
+    writeFileSync(join(root, "secret.ts"), "const token = 'clean';\n");
+    const snapshot = await materializeStagedSnapshot(root);
+    try {
+      expect(snapshot.files).toEqual(["secret.ts"]);
+      expect(readFileSync(join(snapshot.dir, "secret.ts"), "utf8")).toContain(
+        "staged-secret",
+      );
+      expect(
+        readFileSync(join(snapshot.dir, "secret.ts"), "utf8"),
+      ).not.toContain("clean");
+    } finally {
+      snapshot.cleanup();
+    }
+    expect(existsSync(snapshot.dir)).toBe(false);
+  });
+
+  test("parseNulSeparated handles -z output", () => {
+    expect(parseNulSeparated("a.ts\0dir/b.ts\0")).toEqual(["a.ts", "dir/b.ts"]);
+    expect(parseNulSeparated("")).toEqual([]);
+  });
+
+  test("SARIF to stdout keeps stdout valid JSON; summary goes to stderr", async () => {
+    const root = project();
+    const { code, stdout, stderr } = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--format", "sarif"],
+        root,
+      ),
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(stdout) as { version?: string; runs?: unknown };
+    expect(parsed.version).toBe("2.1.0");
+    expect(Array.isArray(parsed.runs)).toBe(true);
+    expect(stderr).toContain("0 findings");
+  });
+
+  test("--format json emits valid JSON on stdout", async () => {
+    const root = project();
+    const { code, stdout } = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "secrets", "--files", "", "--format", "json"],
+        root,
+      ),
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(stdout) as { findings?: unknown };
+    expect(Array.isArray(parsed.findings)).toBe(true);
+    expect(parsed.findings).toEqual([]);
+  });
+
+  test("--format json honors --output under root", async () => {
+    const root = project();
+    const output = join(root, "nested", "out.json");
+    const code = await main(
+      [
+        "scan",
+        "--kind",
+        "secrets",
+        "--files",
+        "",
+        "--format",
+        "json",
+        "--output",
+        output,
+      ],
+      root,
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(readFileSync(output, "utf8")) as {
+      findings?: unknown;
+    };
+    expect(parsed.findings).toEqual([]);
   });
 });
 
@@ -99,8 +276,19 @@ describe("scan subcommand edge cases", () => {
     expect(code).toBe(2);
   });
 
+  test("hook install in a non-git directory errors and creates nothing", async () => {
+    const root = project();
+    const code = await main(
+      ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
+      root,
+    );
+    expect(code).toBe(1);
+    expect(existsSync(join(root, ".git"))).toBe(false);
+  });
+
   test("hook install/uninstall round trip", async () => {
     const root = project();
+    initGit(root);
     const install = await main(
       ["hook", "install", "--kind", "secrets", "--mode", "pre-commit"],
       root,
@@ -136,8 +324,8 @@ describe("scan subcommand edge cases", () => {
 
   test("hook install with a non-revet existing hook exits 1", async () => {
     const root = project();
-    const { mkdirSync, writeFileSync, chmodSync } = await import("node:fs");
-    const { join } = await import("node:path");
+    initGit(root);
+    const { chmodSync } = await import("node:fs");
     const hooksDir = join(root, ".git", "hooks");
     mkdirSync(hooksDir, { recursive: true });
     const path = join(hooksDir, "pre-commit");

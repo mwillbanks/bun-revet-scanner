@@ -15,6 +15,6 @@ Use this skill when setting up or changing scanner configuration. For failed ins
 3. Choose between fail-open and fail-closed based on the project's coverage requirements. Do not change the policy to bypass a known advisory.
 4. Verify with a full `bun install`; a targeted add or update does not necessarily cover the entire installation set.
 5. For code or secret scanning, configure `[secret_scanning]` / `[code_scanning]` with per-kind adapters and policies. Validate the policy tree uses enabled adapters.
-6. Run `bun run bun-revet-scanner scan --kind secrets|code --changed main` (or `--files <list>` for staged files) and install hooks with `bun run bun-revet-scanner hook install --kind secrets|code --mode pre-commit|pre-push`.
+6. For changed-files secret scanning, run `bun run bun-revet-scanner scan --kind secrets --changed main`, using `--kind code` for a code scan instead, or `--files <list>` for staged files. Install a hook with a concrete command such as `bun run bun-revet-scanner hook install --kind secrets --mode pre-commit`; pass `--mode pre-push` for a pre-push hook, and `--kind code` for a code-scanning hook.
 
 Read [configuration and policy](references/configuration.md) only when choosing provider coverage or reviewing configuration.

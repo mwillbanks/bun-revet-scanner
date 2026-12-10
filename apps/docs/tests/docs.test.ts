@@ -99,5 +99,46 @@ describe("scan documentation", () => {
     const action = readFileSync(join(__dirname, "../../../action.yml"), "utf8");
     expect(action).toContain("using: composite");
     expect(action).toContain("scan");
+    // Inputs reach the shell only via env:, never interpolated into run:.
+    expect(action).toContain("INPUT_KIND:");
+    expect(action).toContain('"$INPUT_KIND"');
+    const scanScript = action
+      .slice(action.indexOf("run: |"))
+      .split("\n")
+      .slice(1)
+      .join("\n");
+    expect(scanScript).not.toContain("${{");
+    // The action bundle is installed with scripts disabled, its own CLI is
+    // invoked by path, binaries download by default, and base is fetched.
+    expect(action).toContain(
+      'bun install --cwd "$GITHUB_ACTION_PATH" --ignore-scripts',
+    );
+    expect(action).toContain(
+      '"$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts"',
+    );
+    expect(action).toContain("args+=(--download-binaries)");
+    expect(action).toContain("git fetch");
+  });
+
+  test("scan docs use a runnable file list and valid TOML/JSON claims", () => {
+    const readme = readFileSync(
+      join(__dirname, "../../security-scanner/README.md"),
+      "utf8",
+    );
+    const configuration = readFileSync(
+      join(__dirname, "../content/configuration.md"),
+      "utf8",
+    );
+    for (const doc of [readme, configuration]) {
+      expect(doc).not.toContain('"src/a.ts\\nsrc/b.ts"');
+      expect(doc).toContain("printf 'src/a.ts\\nsrc/b.ts'");
+      expect(doc).toContain("valid JSON document");
+    }
+    expect(configuration).toContain(
+      'policy = { mode = "fallback-tree", fatal_severities',
+    );
+    expect(configuration).not.toContain(
+      '\nfatal_severities = ["malware", "critical", "high"]\n',
+    );
   });
 });

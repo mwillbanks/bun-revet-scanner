@@ -5,13 +5,15 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { type Readable, Writable } from "node:stream";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -32,6 +34,7 @@ import {
   type CodeScanKind,
 } from "./code-scan.ts";
 import { downloadBinary, PINNED_BINARIES } from "./binaries.ts";
+import { buildMultiRunSarif } from "./sarif.ts";
 import {
   installHook,
   uninstallHook,
@@ -339,14 +342,14 @@ export function colorize(
 const usage =
   "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
-  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>]\n" +
+  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings]\n" +
   "       bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]\n" +
   "       bun-revet-scanner --help | --version";
 
 const scanUsage =
-  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>]\n" +
+  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings]";
 
@@ -632,6 +635,131 @@ export async function main(
   }
 }
 
+export function parseNulSeparated(text: string): string[] {
+  return text.split("\0").filter((entry) => entry.length > 0);
+}
+
+async function gitText(root: string, args: string[]): Promise<string> {
+  const proc = Bun.spawn(["git", "-C", root, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0)
+    throw new Error(`git failed: ${stderr.trim() || stdout.trim()}`);
+  return stdout;
+}
+
+async function gitBytes(root: string, args: string[]): Promise<Uint8Array> {
+  const proc = Bun.spawn(["git", "-C", root, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [bytes, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).arrayBuffer(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0) throw new Error(`git failed: ${stderr.trim()}`);
+  return new Uint8Array(bytes);
+}
+
+export interface StagedSnapshot {
+  dir: string;
+  files: string[];
+  cleanup: () => void;
+}
+
+/**
+ * Materializes the Git index (staged content, not the working tree) into a
+ * temporary snapshot preserving repo-relative paths, so adapters scan exactly
+ * what would be committed. Caller must invoke cleanup().
+ */
+export async function materializeStagedSnapshot(
+  root: string,
+): Promise<StagedSnapshot> {
+  const topLevel = (
+    await gitText(root, ["rev-parse", "--show-toplevel"])
+  ).trim();
+  const files = parseNulSeparated(
+    await gitText(topLevel, [
+      "diff",
+      "--cached",
+      "--name-only",
+      "-z",
+      "--diff-filter=d",
+    ]),
+  );
+  if (files.length === 0) return { dir: root, files, cleanup: () => {} };
+  const dir = mkdtempSync(join(tmpdir(), "revet-staged-"));
+  try {
+    for (const file of files) {
+      if (
+        isAbsolute(file) ||
+        file.split("/").includes("..") ||
+        file.split("\\").includes("..")
+      )
+        throw new Error(`Unsafe staged path: ${file}`);
+      const destination = join(dir, file);
+      mkdirSync(dirname(destination), { recursive: true });
+      const content = await gitBytes(topLevel, ["show", `:${file}`]);
+      writeFileSync(destination, content);
+    }
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    dir,
+    files,
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function writeTextUnderRoot(root: string, path: string, text: string): void {
+  const resolved = isAbsolute(path) ? path : resolve(root, path);
+  mkdirSync(dirname(resolved), { recursive: true });
+  writeFileSync(resolved, text);
+}
+
+function resolveJsonText(
+  result: { findings: unknown; complete: boolean; failOnFindings: boolean },
+  out: { text: string; json?: unknown },
+  kind: string,
+): string {
+  const candidate = out.json;
+  if (typeof candidate === "string" && candidate.trim() !== "") {
+    try {
+      JSON.parse(candidate);
+      return candidate;
+    } catch {
+      // Fall through to the text / constructed forms below.
+    }
+  } else if (candidate !== undefined && candidate !== null) {
+    return JSON.stringify(candidate, null, 2);
+  }
+  try {
+    const parsed: unknown = JSON.parse(out.text);
+    if (parsed !== null && typeof parsed === "object") return out.text;
+  } catch {
+    // Text is not JSON (older formatOutput); serialize a document here.
+  }
+  return JSON.stringify(
+    {
+      kind,
+      complete: result.complete,
+      failOnFindings: result.failOnFindings,
+      findings: result.findings,
+    },
+    null,
+    2,
+  );
+}
+
 async function runScan(args: string[], root: string): Promise<number> {
   let values: Record<string, unknown>;
   try {
@@ -642,6 +770,7 @@ async function runScan(args: string[], root: string): Promise<number> {
         kind: { type: "string" },
         changed: { type: "string" },
         files: { type: "string" },
+        staged: { type: "boolean" },
         format: { type: "string", default: "both" },
         output: { type: "string" },
         "download-binaries": { type: "boolean" },
@@ -674,13 +803,21 @@ async function runScan(args: string[], root: string): Promise<number> {
   }
   const changed = values.changed as string | undefined;
   const filesArg = values.files as string | undefined;
-  if (changed !== undefined && filesArg !== undefined) {
-    console.error("--changed and --files are mutually exclusive");
+  const staged = values.staged === true;
+  if (
+    (changed !== undefined && filesArg !== undefined) ||
+    (staged && (changed !== undefined || filesArg !== undefined))
+  ) {
+    console.error("--changed, --files, and --staged are mutually exclusive");
+    return 2;
+  }
+  if (staged && kind === "deps") {
+    console.error("--staged does not apply to the deps kind");
     return 2;
   }
   const format = ((values.format as string | undefined) ?? "both") as
     "sarif" | "json" | "both";
-  const config = await loadConfig(root, {});
+  const config = await loadConfig(root);
 
   if (values["download-binaries"]) {
     const tools =
@@ -706,6 +843,8 @@ async function runScan(args: string[], root: string): Promise<number> {
   }
 
   let files: string[] | undefined;
+  let scanRoot = root;
+  let stagedCleanup: (() => void) | undefined;
   if (filesArg !== undefined) {
     files = filesArg
       .split(/\r?\n/)
@@ -720,6 +859,18 @@ async function runScan(args: string[], root: string): Promise<number> {
       );
       return 1;
     }
+  } else if (staged) {
+    try {
+      const snapshot = await materializeStagedSnapshot(root);
+      files = snapshot.files;
+      scanRoot = snapshot.dir;
+      stagedCleanup = snapshot.cleanup;
+    } catch (error) {
+      console.error(
+        `Failed to materialize staged files: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
   }
 
   const isAgent = Bun.env.AI_AGENT === "1";
@@ -730,17 +881,29 @@ async function runScan(args: string[], root: string): Promise<number> {
   try {
     if (kind === "deps") {
       if (files !== undefined) {
-        console.error("--files/--changed do not apply to the deps kind");
+        console.error(
+          "--files/--changed/--staged do not apply to the deps kind",
+        );
         return 2;
       }
       const { loadPackages, scanDeps } = await import("./code-scan.ts");
       const packages = await loadPackages(root);
       result = await scanDeps({ packages }, config);
+    } else if (files !== undefined && files.length === 0) {
+      // Empty --changed/--files/--staged result is a clean no-op: adapters
+      // must never receive an empty target list (they would fall back to a
+      // whole-repo scan or scan nothing while claiming coverage).
+      result = {
+        findings: [],
+        sarif: buildMultiRunSarif([]),
+        complete: true,
+        failOnFindings: false,
+      };
     } else {
       result = await scanCode(
         kind as CodeScanKind,
         {
-          repoRoot: root,
+          repoRoot: scanRoot,
           ...(files ? { files } : {}),
           signal: new AbortController().signal,
         },
@@ -750,6 +913,8 @@ async function runScan(args: string[], root: string): Promise<number> {
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return 1;
+  } finally {
+    stagedCleanup?.();
   }
 
   const out = formatOutput(
@@ -763,17 +928,29 @@ async function runScan(args: string[], root: string): Promise<number> {
     },
     format,
   );
-  if (format !== "json") {
+  if (format === "json") {
+    const jsonText = resolveJsonText(
+      result,
+      out as { text: string; json?: unknown },
+      kind,
+    );
+    const outputPath = values.output as string | undefined;
+    if (outputPath !== undefined) {
+      writeTextUnderRoot(root, outputPath, jsonText + "\n");
+    } else {
+      console.log(jsonText);
+    }
+  } else {
     const sarifText = JSON.stringify(result.sarif, null, 2);
     if (out.sarifOutput === "stdout") {
+      // Stdout carries only SARIF JSON; the human summary goes to stderr.
       console.log(sarifText);
+      console.error(out.text);
     } else {
-      const dir = join(root, ".revet", "sarif");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(out.sarifOutput, sarifText);
+      writeTextUnderRoot(root, out.sarifOutput, sarifText);
+      console.log(out.text);
     }
   }
-  console.log(out.text);
 
   const failOnFindings = values["no-fail-on-findings"]
     ? false

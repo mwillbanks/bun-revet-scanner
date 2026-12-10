@@ -51,7 +51,7 @@ bun run bun-revet-scanner scan --kind code
 bun run bun-revet-scanner scan --kind secrets --changed main
 ```
 
-SARIF output defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`), otherwise to `.revet/sarif/<kind>-<timestamp>.sarif`. Use `--output <path>` to force a path and `--download-binaries` to fetch pinned binaries (betterleaks, opengrep). `--kind deps` scans the project lockfile for dependency advisories.
+SARIF output defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. Use `--output <path>` to force a path (also honored by `--format json`, which emits a single valid JSON document of findings and scan metadata), and `--download-binaries` to fetch pinned binaries (betterleaks, opengrep). `--kind deps` scans the project lockfile for dependency advisories.
 
 Install a git hook for changed-files scans:
 
@@ -62,7 +62,7 @@ bun run bun-revet-scanner hook install --kind secrets --mode pre-push
 
 ## GitHub Action
 
-A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, runs the scan, and writes SARIF to `revet-results.sarif`:
+A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve `main`, downloads the pinned binaries by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes SARIF to `revet-results.sarif`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0

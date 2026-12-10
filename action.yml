@@ -21,6 +21,10 @@ inputs:
     description: "Fail the workflow when fatal findings are found (true/false)"
     required: false
     default: "true"
+  download-binaries:
+    description: "Download the pinned scanner binaries (betterleaks/opengrep) before scanning (true/false)"
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -33,20 +37,47 @@ runs:
       with:
         bun-version: "1.4.5"
 
-    - name: Install dependencies
-      run: bun install
+    # Install the action bundle's own dependencies from the action path with
+    # lifecycle scripts disabled. Never install the consuming repository:
+    # its lifecycle scripts must not run before scanning untrusted contents.
+    - name: Install action dependencies
+      run: bun install --cwd "$GITHUB_ACTION_PATH" --ignore-scripts
       shell: bash
 
+    # Inputs are passed through the step env block only; the script below
+    # references quoted shell variables and never interpolates expressions.
     - name: Run scan
+      env:
+        INPUT_KIND: ${{ inputs.kind }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        INPUT_DOWNLOAD_BINARIES: ${{ inputs.download-binaries }}
       run: |
-        args=(scan --kind "${{ inputs.kind }}" --format "${{ inputs.format }}" --output "$GITHUB_WORKSPACE/revet-results.sarif")
-        if [ -n "${{ inputs.base }}" ]; then
-          args+=(--changed "${{ inputs.base }}")
+        cd "$GITHUB_WORKSPACE"
+        args=(scan --kind "$INPUT_KIND" --format "$INPUT_FORMAT" --output "$GITHUB_WORKSPACE/revet-results.sarif")
+        if [ -n "$INPUT_BASE" ]; then
+          changed_ref="$INPUT_BASE"
+          if ! git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1; then
+            git fetch --no-tags --unshallow origin "$INPUT_BASE" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "$INPUT_BASE" >/dev/null 2>&1 \
+              || git fetch --no-tags --depth=1000000 origin "+refs/heads/$INPUT_BASE:refs/remotes/origin/$INPUT_BASE" >/dev/null 2>&1 \
+              || true
+            git fetch --no-tags origin "+refs/heads/$INPUT_BASE:refs/remotes/origin/$INPUT_BASE" >/dev/null 2>&1 || true
+            if ! git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1 \
+               && git rev-parse --verify --quiet "origin/$INPUT_BASE^{commit}" >/dev/null 2>&1; then
+              changed_ref="origin/$INPUT_BASE"
+            fi
+          fi
+          args+=(--changed "$changed_ref")
         fi
-        if [ "${{ inputs.fail-on-findings }}" != "true" ]; then
+        if [ "$INPUT_DOWNLOAD_BINARIES" = "true" ]; then
+          args+=(--download-binaries)
+        fi
+        if [ "$INPUT_FAIL_ON_FINDINGS" != "true" ]; then
           args+=(--no-fail-on-findings)
         fi
-        bun run bun-revet-scanner "${args[@]}"
+        bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" "${args[@]}"
       shell: bash
 
     # Uploading revet-results.sarif to code scanning or artifact storage is

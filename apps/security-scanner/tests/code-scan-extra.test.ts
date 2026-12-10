@@ -297,7 +297,13 @@ describe("loadPackages edge cases", () => {
       }),
     );
     const packages = await loadPackages(root);
-    expect(packages).toEqual([{ name: "valid", version: "1.0.0" }]);
+    expect(packages).toEqual([
+      {
+        name: "valid",
+        version: "1.0.0",
+        tarball: "https://registry.npmjs.org/valid/-/valid-1.0.0.tgz",
+      },
+    ]);
   });
 
   test("handles a spec that is not an array", async () => {
@@ -312,7 +318,14 @@ describe("loadPackages edge cases", () => {
       }),
     );
     const packages = await loadPackages(root);
-    expect(packages).toEqual([{ name: "string-spec", version: "2.0.0" }]);
+    expect(packages).toEqual([
+      {
+        name: "string-spec",
+        version: "2.0.0",
+        tarball:
+          "https://registry.npmjs.org/string-spec/-/string-spec-2.0.0.tgz",
+      },
+    ]);
   });
 });
 

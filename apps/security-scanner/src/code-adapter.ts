@@ -28,6 +28,7 @@ export interface CodeScanResult {
   findings: CodeScanFinding[];
   sarif: unknown;
   complete: boolean;
+  failOnFindings?: boolean;
 }
 
 export interface CodeScanContext {

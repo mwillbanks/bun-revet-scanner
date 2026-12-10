@@ -111,12 +111,21 @@ export async function scanCode(
   const diagnostic = deps.diagnostic ?? (() => {});
   const loadAdapter = deps.loadAdapter ?? loadCodeAdapter;
   const enabled = enabledCodeAdapters(config, kind);
-  const runners = await Promise.all(
-    enabled.map(async (name) => {
+  interface Runner {
+    name: string;
+    adapter?: CodeScanAdapter;
+    loadError?: string;
+    timeoutMs: number;
+    options: Record<string, unknown>;
+  }
+  // A load failure (e.g. an alternative adapter with no implementation) is a
+  // failed runner for policy purposes, not a rejection of the whole scan:
+  // fallback/quorum/any/all-required semantics then apply as usual.
+  const runners: Runner[] = await Promise.all(
+    enabled.map(async (name): Promise<Runner> => {
       const custom = kindConfig.adapters.custom.find(
         (item) => item.name === name,
       );
-      const adapter = await loadAdapter(name, kind, custom?.module);
       const provider =
         custom ??
         (
@@ -127,7 +136,15 @@ export async function scanCode(
         )[name];
       const timeoutMs =
         (provider as { timeout_ms?: number } | undefined)?.timeout_ms ?? 10000;
-      return { name, adapter, timeoutMs };
+      const options = custom?.options ?? {};
+      try {
+        const adapter = await loadAdapter(name, kind, custom?.module);
+        return { name, adapter, timeoutMs, options };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        diagnostic(`${name}: failed to load adapter: ${message}`);
+        return { name, loadError: message, timeoutMs, options };
+      }
     }),
   );
 
@@ -136,20 +153,44 @@ export async function scanCode(
 
   async function runAndCollect(name: string): Promise<boolean> {
     const runner = runners.find((item) => item.name === name);
-    if (!runner) return false;
+    if (!runner || !runner.adapter) {
+      perAdapterFindings.set(name, []);
+      return false;
+    }
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), runner.timeoutMs);
+    // Relay caller cancellation into the per-adapter controller.
+    const onCallerAbort = () => abort.abort(input.signal.reason);
+    if (input.signal.aborted) {
+      abort.abort(input.signal.reason);
+    } else {
+      input.signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Hard timeout: race the scan against expiry so an adapter that ignores
+    // the abort signal cannot hang the whole scan.
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        abort.abort();
+        reject(
+          new Error(`${name}: scan timed out after ${runner!.timeoutMs}ms`),
+        );
+      }, runner.timeoutMs);
+    });
     try {
-      const result = await runner.adapter.scan(
+      const scanPromise = runner.adapter.scan(
         {
           repoRoot: input.repoRoot,
           ...(input.files ? { files: input.files } : {}),
           signal: abort.signal,
           ...(input.spawn ? { spawn: input.spawn } : {}),
         },
-        input.spawn ? { options: {}, spawn: input.spawn } : { options: {} },
+        {
+          options: runner.options,
+          ...(input.spawn ? { spawn: input.spawn } : {}),
+        },
         abort.signal,
       );
+      const result = await Promise.race([scanPromise, timeoutPromise]);
       perAdapterFindings.set(name, result.findings);
       return result.complete;
     } catch (error) {
@@ -159,7 +200,8 @@ export async function scanCode(
       perAdapterFindings.set(name, []);
       return false;
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
+      input.signal.removeEventListener("abort", onCallerAbort);
     }
   }
 
@@ -237,9 +279,12 @@ export function formatOutput(
   const toolNames = [...new Set(result.findings.map((f) => f.tool))].join(", ");
   const text =
     format === "json"
-      ? lines.length
-        ? lines.join("\n")
-        : `${summary} (clean)`
+      ? JSON.stringify({
+          findings: result.findings,
+          complete: result.complete,
+          failOnFindings: result.failOnFindings ?? false,
+          tools: [...new Set(result.findings.map((f) => f.tool))],
+        })
       : format === "both"
         ? `${summary} (${toolNames || "no findings"})\n${lines.join("\n")}`
         : `${summary} (${toolNames || "no findings"})`;
@@ -274,8 +319,69 @@ export interface DepsScanOutput {
   failOnFindings: boolean;
 }
 
+/** Strips // and /* *\/ comments outside strings (bun.lock is JSONC). */
+export function stripJsoncComments(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      if (i < text.length) out += "\n";
+    } else if (ch === "/" && text[i + 1] === "*") {
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+      i++; // skip closing '/'
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** Removes trailing commas outside strings so JSONC parses as JSON. */
+export function stripTrailingCommas(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j]!)) j++;
+      if (text[j] === "]" || text[j] === "}") continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
 /**
- * Reads the project's bun.lock and returns the packages it pins.
+ * Reads the project's bun.lock (JSONC: comments and trailing commas) and
+ * returns the packages it pins.
  */
 export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
   const path = `${repoRoot}/bun.lock`;
@@ -287,7 +393,7 @@ export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
   }
   let lock: { packages?: Record<string, unknown> };
   try {
-    lock = JSON.parse(text);
+    lock = JSON.parse(stripTrailingCommas(stripJsoncComments(text)));
   } catch {
     throw new Error(`Lockfile at ${path} is not valid JSON`);
   }
@@ -300,7 +406,12 @@ export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
     if (at < 0) continue;
     const version = first.slice(at + 1).trim();
     if (!version || version.includes(":")) continue;
-    packages.push({ name, version });
+    const unscoped = name.slice(name.lastIndexOf("/") + 1);
+    packages.push({
+      name,
+      version,
+      tarball: `https://registry.npmjs.org/${name}/-/${unscoped}-${version}.tgz`,
+    });
   }
   return packages;
 }

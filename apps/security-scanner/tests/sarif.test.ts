@@ -84,6 +84,23 @@ describe("findingsToSarifResult", () => {
     expect(sarif.runs[0].results[0].message.text).toBe(
       "Generic API key detected",
     );
+    const rules = sarif.runs[0].tool.driver.rules;
+    expect(rules).toEqual([
+      {
+        id: "betterleaks:generic-api-key",
+        helpUri: "https://example.com/rule/1",
+      },
+    ]);
+  });
+
+  test("finding without url emits no helpUri on its rule", () => {
+    const sarif = findingsToSarifResult([finding()], {
+      name: "betterleaks",
+      version: "8.24.3",
+    }) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      { id: "betterleaks:generic-api-key" },
+    ]);
   });
 
   test("empty findings produce an empty results array", () => {

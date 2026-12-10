@@ -239,6 +239,48 @@ describe("scanCode", () => {
       },
       config,
       {
+        loadAdapter: async (name) => ({
+          scan: async () => ({
+            findings: [],
+            sarif: {},
+            complete: name === "betterleaks",
+          }),
+        }),
+      },
+    );
+    expect(result.complete).toBe(true);
+  });
+
+  test("any: fails when every adapter fails (all-fail case)", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: {
+          betterleaks: { enabled: true },
+          kingfisher: { enabled: true },
+        },
+      },
+    });
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+      },
+      config,
+      {
         loadAdapter: async () => ({
           scan: async () => ({ findings: [], sarif: {}, complete: false }),
         }),
@@ -284,6 +326,196 @@ describe("scanCode", () => {
     );
     expect(result.complete).toBe(true);
     expect(result.failOnFindings).toBe(false);
+  });
+
+  test("adapter load failure is a failed runner, fallback still runs", async () => {
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      makeConfig(),
+      {
+        loadAdapter: async (name) => {
+          if (name === "betterleaks")
+            throw new Error("Unknown secrets scan adapter: betterleaks");
+          return {
+            scan: async () => ({
+              findings: [finding()],
+              sarif: {},
+              complete: true,
+            }),
+          };
+        },
+      },
+    );
+    expect(result.complete).toBe(true);
+    expect(result.findings).toHaveLength(1);
+  });
+
+  test("adapter load failure alone does not reject the scan", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: { betterleaks: { enabled: true } },
+      },
+    });
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      config,
+      {
+        loadAdapter: async () => {
+          throw new Error("boom load");
+        },
+      },
+    );
+    expect(result.complete).toBe(false);
+    expect(result.findings).toEqual([]);
+  });
+
+  test("hard timeout settles even when adapter ignores the signal", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: { betterleaks: { enabled: true, timeout_ms: 20 } },
+      },
+    });
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: () => new Promise<never>(() => {}),
+        }),
+      },
+    );
+    expect(result.complete).toBe(false);
+  });
+
+  test("caller signal cancellation is relayed to the adapter", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: { betterleaks: { enabled: true, timeout_ms: 5000 } },
+      },
+    });
+    const caller = new AbortController();
+    let adapterSignal: AbortSignal | undefined;
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const pending = scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: caller.signal },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: (_input: any, _ctx: any, signal: AbortSignal) => {
+            adapterSignal = signal;
+            markStarted();
+            return new Promise<never>((_resolve, reject) => {
+              signal.addEventListener(
+                "abort",
+                () => reject(new Error("adapter aborted")),
+                { once: true },
+              );
+            });
+          },
+        }),
+      },
+    );
+    await started;
+    expect(adapterSignal).toBeDefined();
+    caller.abort();
+    const result = await pending;
+    expect(result.complete).toBe(false);
+    expect(adapterSignal!.aborted).toBe(true);
+  });
+
+  test("custom adapter options are passed into the scan context", async () => {
+    const config = parseConfig({
+      secret_scanning: {
+        policy: {
+          mode: "any",
+          fatal_severities: ["high"],
+          warn_severities: ["medium"],
+          tree: [
+            {
+              id: "primary",
+              adapters: ["myadapter"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: {
+          betterleaks: { enabled: false },
+          kingfisher: { enabled: false },
+          trufflehog: { enabled: false },
+          custom: [
+            {
+              name: "myadapter",
+              module: "./my-adapter.ts",
+              enabled: true,
+              options: { threshold: 3, label: "x" },
+            },
+          ],
+        },
+      },
+    });
+    let seenOptions: unknown;
+    const result = await scanCode(
+      "secrets",
+      { repoRoot: "/repo", signal: new AbortController().signal },
+      config,
+      {
+        loadAdapter: async () => ({
+          scan: async (_input: any, ctx: any) => {
+            seenOptions = ctx.options;
+            return { findings: [], sarif: {}, complete: true };
+          },
+        }),
+      },
+    );
+    expect(result.complete).toBe(true);
+    expect(seenOptions).toEqual({ threshold: 3, label: "x" });
   });
 });
 
@@ -345,9 +577,9 @@ describe("formatOutput", () => {
     expect(out.sarifOutput).toBe("/tmp/out.sarif");
   });
 
-  test("json format emits a summary line per finding", () => {
+  test("json format emits a valid JSON document with findings and metadata", () => {
     const out = formatOutput(
-      baseResult,
+      { ...baseResult, failOnFindings: true },
       {
         kind: "secrets",
         isAgent: true,
@@ -356,9 +588,31 @@ describe("formatOutput", () => {
       } as any,
       "json",
     );
-    expect(out.text).toContain("generic-api-key");
-    expect(out.text).toContain("src/foo.ts");
+    const parsed = JSON.parse(out.text);
+    expect(parsed.findings).toEqual(baseResult.findings);
+    expect(parsed.complete).toBe(true);
+    expect(parsed.failOnFindings).toBe(true);
+    expect(parsed.tools).toEqual(["betterleaks"]);
     expect(out.sarifOutput).toBe("stdout");
+  });
+
+  test("json format with no findings still emits valid JSON", () => {
+    const out = formatOutput(
+      { findings: [], sarif: {}, complete: true },
+      {
+        kind: "secrets",
+        isAgent: true,
+        isCI: false,
+        interactive: false,
+      } as any,
+      "json",
+    );
+    expect(JSON.parse(out.text)).toEqual({
+      findings: [],
+      complete: true,
+      failOnFindings: false,
+      tools: [],
+    });
   });
 
   test("both format emits SARIF plus a JSON summary", () => {

@@ -72,9 +72,7 @@ The scanner also ships `scan` subcommands for secret and code security scanning,
 
 ```toml
 [secret_scanning]
-policy = { mode = "fallback-tree", tree = [{ id = "primary", adapters = ["betterleaks"], require = "all", on_failure = "apply_fail_mode" }] }
-fatal_severities = ["malware", "critical", "high"]
-warn_severities = ["medium", "low"]
+policy = { mode = "fallback-tree", fatal_severities = ["malware", "critical", "high"], warn_severities = ["medium", "low"], tree = [{ id = "primary", adapters = ["betterleaks"], require = "all", on_failure = "apply_fail_mode" }] }
 
 [secret_scanning.adapters.betterleaks]
 enabled = true
@@ -103,13 +101,13 @@ The policy tree uses the same `fallback-tree`/`quorum`/`all-required`/`any` sema
 
 ```sh
 bun run bun-revet-scanner scan --kind secrets --changed main
-bun run bun-revet-scanner scan --kind code --files "src/a.ts\nsrc/b.ts"
+bun run bun-revet-scanner scan --kind code --files "$(printf 'src/a.ts\nsrc/b.ts')"
 bun run bun-revet-scanner scan --kind deps --format json
 ```
 
 Flags: `--kind` (required), `--changed <base>` (merge-base semantics, excludes deleted files), `--files <list>`, `--format sarif|json|both`, `--output <path>`, `--download-binaries`, `--fail-on-findings`/`--no-fail-on-findings`.
 
-SARIF defaults to stdout when `AI_AGENT=1` or `CI=true`, otherwise to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` forces a path.
+`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output <path>` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` forces a path.
 
 ## Hooks
 
@@ -118,10 +116,10 @@ bun run bun-revet-scanner hook install --kind secrets --mode pre-commit
 bun run bun-revet-scanner hook install --kind code --mode pre-push
 ```
 
-The pre-commit hook scans staged files; the pre-push hook scans files changed since the merge-base with the push target. Hooks are marked as managed by the scanner and are never overwritten without consent.
+The pre-commit hook scans staged files; the pre-push hook reads the push target from Git's pre-push stdin ref and scans files changed since the merge-base with that target, falling back to the branch's upstream (`@{upstream}`) when no push ref is available. Hooks are marked as managed by the scanner and are never overwritten without consent.
 
 ## GitHub Action
 
-The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun, runs the scan, and writes SARIF to `revet-results.sarif`. Uploading the SARIF file is left to your workflow.
+The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve it, downloads the pinned binaries by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes SARIF to `revet-results.sarif`. Uploading the SARIF file is left to your workflow.
 
 See [policy](policy.md), [telemetry](telemetry.md), and [plugins](plugins.md) for the relevant settings.

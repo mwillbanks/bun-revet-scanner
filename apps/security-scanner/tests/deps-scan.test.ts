@@ -24,15 +24,21 @@ const pkg = {
 };
 
 function writeLockfile(root: string) {
+  // Representative bun.lock v2 JSONC: trailing commas and comments, plus a
+  // string containing "//" and a trailing-comma-looking sequence that must
+  // survive comment/comma stripping.
   writeFileSync(
     join(root, "bun.lock"),
-    JSON.stringify({
-      lockfileVersion: 2,
-      packages: {
-        "is-number": ["is-number@7.0.0", ""],
-        "@scope/pkg": ["@scope/pkg@1.2.3", ""],
-      },
-    }),
+    `{
+  // lockfile comment
+  "lockfileVersion": 2,
+  "packages": {
+    "is-number": ["is-number@7.0.0", "",],
+    "@scope/pkg": ["@scope/pkg@1.2.3", "", /* inline */],
+    "with-url": ["with-url@2.0.0", "https://example.com/a,b}",],
+  },
+}
+`,
   );
 }
 
@@ -42,8 +48,21 @@ describe("loadPackages", () => {
     writeLockfile(root);
     const packages = await loadPackages(root);
     expect(packages).toEqual([
-      { name: "is-number", version: "7.0.0" },
-      { name: "@scope/pkg", version: "1.2.3" },
+      {
+        name: "is-number",
+        version: "7.0.0",
+        tarball: "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      },
+      {
+        name: "@scope/pkg",
+        version: "1.2.3",
+        tarball: "https://registry.npmjs.org/@scope/pkg/-/pkg-1.2.3.tgz",
+      },
+      {
+        name: "with-url",
+        version: "2.0.0",
+        tarball: "https://registry.npmjs.org/with-url/-/with-url-2.0.0.tgz",
+      },
     ]);
   });
 
@@ -92,6 +111,12 @@ describe("scanDeps", () => {
       file: "is-number",
     });
     expect(result.sarif).toMatchObject({ version: "2.1.0" });
+    const sarif = result.sarif as {
+      runs: Array<{ results: Array<{ ruleId: string }> }>;
+    };
+    expect(sarif.runs[0]?.results).toContainEqual(
+      expect.objectContaining({ ruleId: "GHSA-x" }),
+    );
     expect(result.complete).toBe(true);
     expect(result.failOnFindings).toBe(true);
   });

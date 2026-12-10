@@ -32,41 +32,50 @@ function which(tool: string): string | null {
   return Bun.which(tool);
 }
 
-describe("code scanning integration", () => {
-  test("betterleaks finds a planted secret in a fixture repo", async () => {
-    if (!which("betterleaks")) return;
-    const root = project();
-    writeFileSync(
-      join(root, "config.ts"),
-      `const mailgun = "key-0123456789abcdef0123456789abcdef";\n`,
-    );
-    const result = await betterleaks.scan(
-      { repoRoot: root, signal: new AbortController().signal },
-      { options: {} },
-      new AbortController().signal,
-    );
-    expect(result.complete).toBe(true);
-    expect(result.findings.length).toBeGreaterThan(0);
-    expect(result.findings.some((f) => f.file.includes("config.ts"))).toBe(
-      true,
-    );
-  });
+// Explicit skips (not early returns) when a real binary is absent, so CI
+// reports these as skipped rather than passing without exercising the tool.
+const hasBetterleaks = which("betterleaks") !== null;
+const hasOpengrep = which("opengrep") !== null;
 
-  test("opengrep scans a fixture repo and returns a SARIF result", async () => {
-    if (!which("opengrep")) return;
-    const root = project();
-    writeFileSync(
-      join(root, "app.ts"),
-      `export function divide(a: number, b: number) { return a / b; }\n`,
-    );
-    const result = await opengrep.scan(
-      { repoRoot: root, signal: new AbortController().signal },
-      { options: {} },
-      new AbortController().signal,
-    );
-    expect(result.sarif).toBeDefined();
-    expect(result.sarif).toHaveProperty("version", "2.1.0");
-  });
+describe("code scanning integration", () => {
+  (hasBetterleaks ? test : test.skip)(
+    "betterleaks finds a planted secret in a fixture repo",
+    async () => {
+      const root = project();
+      writeFileSync(
+        join(root, "config.ts"),
+        `const mailgun = "key-0123456789abcdef0123456789abcdef";\n`,
+      );
+      const result = await betterleaks.scan(
+        { repoRoot: root, signal: new AbortController().signal },
+        { options: {} },
+        new AbortController().signal,
+      );
+      expect(result.complete).toBe(true);
+      expect(result.findings.length).toBeGreaterThan(0);
+      expect(result.findings.some((f) => f.file.includes("config.ts"))).toBe(
+        true,
+      );
+    },
+  );
+
+  (hasOpengrep ? test : test.skip)(
+    "opengrep scans a fixture repo and returns a SARIF result",
+    async () => {
+      const root = project();
+      writeFileSync(
+        join(root, "app.ts"),
+        `export function divide(a: number, b: number) { return a / b; }\n`,
+      );
+      const result = await opengrep.scan(
+        { repoRoot: root, signal: new AbortController().signal },
+        { options: {} },
+        new AbortController().signal,
+      );
+      expect(result.sarif).toBeDefined();
+      expect(result.sarif).toHaveProperty("version", "2.1.0");
+    },
+  );
 
   test("resolveChangedFiles reports files changed since the base", async () => {
     const root = project();

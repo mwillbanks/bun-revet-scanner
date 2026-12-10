@@ -173,6 +173,32 @@ describe("opengrep adapter", () => {
     expect(result.complete).toBe(false);
     expect(result.findings).toEqual([]);
   });
+
+  test("non-zero exit with valid SARIF is incomplete", async () => {
+    const { spawn } = spawnWith(SARIF, 2);
+    const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
+    expect(result.complete).toBe(false);
+    expect(result.findings).toHaveLength(1);
+  });
+
+  test("non-SARIF JSON ({}) marks the scan incomplete", async () => {
+    const { spawn } = spawnWith({}, 0);
+    const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
+    expect(result.complete).toBe(false);
+    expect(result.findings).toEqual([]);
+  });
+
+  test("wrong SARIF version marks the scan incomplete", async () => {
+    const { spawn } = spawnWith({ version: "1.0.0", runs: [] }, 0);
+    const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
+    expect(result.complete).toBe(false);
+  });
+
+  test("missing runs array marks the scan incomplete", async () => {
+    const { spawn } = spawnWith({ version: "2.1.0" }, 0);
+    const result = await opengrep.scan(baseInput, ctx(spawn), baseInput.signal);
+    expect(result.complete).toBe(false);
+  });
 });
 
 describe("SARIF normalization branches", () => {
@@ -214,6 +240,57 @@ describe("SARIF normalization branches", () => {
     expect(result.findings[0]?.severity).toBe("high");
     expect(result.findings[1]?.severity).toBe("critical");
     expect(result.findings[2]?.severity).toBe("high");
+  });
+
+  test("flattens results from ALL SARIF runs, not just runs[0]", async () => {
+    const payload = {
+      version: "2.1.0",
+      runs: [
+        {
+          results: [
+            {
+              ruleId: "r1",
+              message: { text: "a" },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "a.ts" } } },
+              ],
+            },
+          ],
+        },
+        {
+          results: [
+            {
+              ruleId: "r2",
+              message: { text: "b" },
+              locations: [
+                { physicalLocation: { artifactLocation: { uri: "b.ts" } } },
+              ],
+            },
+          ],
+        },
+        { results: [] },
+        {},
+      ],
+    };
+    const { spawn } = spawnWith(payload);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
+    expect(result.complete).toBe(true);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(["r1", "r2"]);
+  });
+
+  test("non-SARIF JSON marks the betterleaks scan incomplete", async () => {
+    const { spawn } = spawnWith({ hello: "world" }, 1);
+    const result = await betterleaks.scan(
+      baseInput,
+      ctx(spawn),
+      baseInput.signal,
+    );
+    expect(result.complete).toBe(false);
+    expect(result.findings).toEqual([]);
   });
 
   test("normalizes region endLine/endColumn and url", async () => {

@@ -48,9 +48,12 @@ export function normalizeSarif(
   payload: unknown,
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
 ): CodeScanFinding[] {
-  const run = (payload as { runs?: unknown[] } | undefined)?.runs?.[0] as
-    { results?: unknown[] } | undefined;
-  const results = Array.isArray(run?.results) ? run.results : [];
+  const runs = (payload as { runs?: unknown[] } | undefined)?.runs;
+  const results = (Array.isArray(runs) ? runs : []).flatMap((run) =>
+    Array.isArray((run as { results?: unknown[] } | undefined)?.results)
+      ? (run as { results: unknown[] }).results
+      : [],
+  );
   return results.map((raw: any) => {
     const location = raw?.locations?.[0]?.physicalLocation;
     const region = location?.region;
@@ -91,7 +94,10 @@ export function parseSarif(
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
 ): { findings: CodeScanFinding[]; sarif: unknown; complete: boolean } {
   try {
-    const sarif = JSON.parse(stdout);
+    const sarif = JSON.parse(stdout) as { version?: unknown; runs?: unknown };
+    if (sarif?.version !== "2.1.0" || !Array.isArray(sarif.runs)) {
+      return { findings: [], sarif: undefined, complete: false };
+    }
     const findings = normalizeSarif(tool, sarif, defaultSeverity);
     return { findings, sarif, complete: true };
   } catch {
