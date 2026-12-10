@@ -9,6 +9,12 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Features
 
+- Document `--staged` index scanning in the shipped `configure-revet` skill, correcting the
+  guidance that described `--files` as the staged-files option.
+
+  The skill now distinguishes an explicit `--files <list>` from `--staged`, which scans the
+  index snapshot exactly as it would be committed.
+
 - Add code and secret scanning with SARIF 2.1.0 output: betterleaks and opengrep adapters
   by default (with selectable alternatives), per-kind `[secret_scanning]` and
   `[code_scanning]` config, new `scan` and `hook install|uninstall` subcommands, a `deps`

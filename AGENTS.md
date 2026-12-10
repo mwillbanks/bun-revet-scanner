@@ -18,7 +18,10 @@ Do not publish packages, change repository settings, or deploy Pages without aut
 
 Release Please proposes releases from Conventional Commit history, so keep squash-merge PR
 titles conventional (`feat:`, `fix:`, `ci:`, …); a free-text squash title silently downgrades
-the proposed version bump.
+the proposed version bump. Only commits touching `apps/security-scanner` count toward the
+release candidate, so a change that must trigger a release needs a conventional commit in
+that path; when history was already lost (for example PR #7), pin the version with a
+`Release-As: X.Y.Z` footer in the squash body of an in-path PR.
 
 ## Release checklist
 
