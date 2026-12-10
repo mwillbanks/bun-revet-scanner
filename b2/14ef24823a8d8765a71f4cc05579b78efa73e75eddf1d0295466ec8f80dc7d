@@ -1,0 +1,16 @@
+.github/secret_scanning.yml
+  h_0d88d2d82561a7 1-7
+apps/security-scanner/tests/code-scan.integration.test.ts
+  h_0d88d2d82561a7 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b214ef24823a8d8765a71f4cc05579b78efa73e75eddf1d0295466ec8f80dc7d",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
