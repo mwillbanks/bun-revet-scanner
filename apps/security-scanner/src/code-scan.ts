@@ -248,3 +248,84 @@ export function formatOutput(
 
   return { text, sarifOutput };
 }
+
+// ---------------------------------------------------------------------------
+// deps kind
+// ---------------------------------------------------------------------------
+
+import { scanPackages, type ResolvedInput, type ScanDependencies } from "./coordinator.ts";
+import { findingsToSarifResult } from "./sarif.ts";
+
+export interface DepsScanOutput {
+  findings: CodeScanFinding[];
+  sarif: unknown;
+  complete: boolean;
+  failOnFindings: boolean;
+}
+
+/**
+ * Reads the project's bun.lock and returns the packages it pins.
+ */
+export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
+  const path = `${repoRoot}/bun.lock`;
+  let text: string;
+  try {
+    text = await Bun.file(path).text();
+  } catch {
+    throw new Error(`Lockfile not found at ${path}`);
+  }
+  let lock: { packages?: Record<string, unknown> };
+  try {
+    lock = JSON.parse(text);
+  } catch {
+    throw new Error(`Lockfile at ${path} is not valid JSON`);
+  }
+  const packages: ResolvedInput[] = [];
+  for (const [name, spec] of Object.entries(lock.packages ?? {})) {
+    const first = Array.isArray(spec) ? String(spec[0] ?? "") : String(spec ?? "");
+    const at = first.lastIndexOf("@");
+    if (at < 0) continue;
+    const version = first.slice(at + 1).trim();
+    if (!version || version.includes(":")) continue;
+    packages.push({ name, version });
+  }
+  return packages;
+}
+
+/**
+ * Runs the dependency scanner and converts advisories into CodeScanFindings.
+ */
+export async function scanDeps(
+  input: { packages: ResolvedInput[] },
+  config: ScannerConfig,
+  deps: ScanDependencies = {},
+): Promise<DepsScanOutput> {
+  const diagnostics: string[] = [];
+  const advisories = await scanPackages(input.packages, config, {
+    ...deps,
+    diagnostic: (message: string) => {
+      diagnostics.push(message);
+      deps.diagnostic?.(message);
+    },
+  });
+  const coverageFailure = advisories.some((advisory) =>
+    advisory.description.includes("required provider coverage"),
+  );
+  const findings: CodeScanFinding[] = advisories.map((advisory) => {
+    const id = advisory.description.split(":")[0]?.trim() || "advisory";
+    const fatal = advisory.level === "fatal";
+    return {
+      tool: "deps",
+      ruleId: id,
+      severity: fatal ? "critical" : "medium",
+      file: advisory.package,
+      description: advisory.description,
+      ...(advisory.url ? { url: advisory.url } : {}),
+    };
+  });
+  const sarif = findingsToSarifResult(findings, { name: "deps", version: "1.0.0" });
+  const fatal = new Set(config.policy.fatal_severities);
+  const failOnFindings = advisories.some((advisory) => advisory.level === "fatal");
+  const complete = !coverageFailure && !diagnostics.some((message) => message.includes("required provider coverage"));
+  return { findings, sarif, complete, failOnFindings };
+}

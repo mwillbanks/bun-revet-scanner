@@ -4,6 +4,7 @@ import {
   fchmodSync,
   linkSync,
   lstatSync,
+  mkdirSync,
   openSync,
   readFileSync,
   renameSync,
@@ -24,6 +25,14 @@ import {
   loadConfig,
   type ScannerConfig,
 } from "./config.ts";
+import {
+  formatOutput,
+  resolveChangedFiles,
+  scanCode,
+  type CodeScanKind,
+} from "./code-scan.ts";
+import { downloadBinary, PINNED_BINARIES } from "./binaries.ts";
+import { hookScript, installHook, uninstallHook, type HookKind, type HookMode } from "./hook.ts";
 import {
   configureIntent,
   hasIntentDependency,
@@ -325,7 +334,19 @@ export function colorize(
 const usage =
   "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
+  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>]\n" +
+  "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
+  "            [--fail-on-findings|--no-fail-on-findings]\n" +
+  "       bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]\n" +
   "       bun-revet-scanner --help | --version";
+
+const scanUsage =
+  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base>|--files <list>]\n" +
+  "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
+  "            [--fail-on-findings|--no-fail-on-findings]";
+
+const hookUsage =
+  "Usage: bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]";
 
 type Terminal = {
   question(prompt: string, hidden?: boolean): Promise<string>;
@@ -431,6 +452,10 @@ export async function main(
   }) => Promise<void> = Bun.secrets.set,
   installSkillsTool: (directory: string) => Promise<void> = installIntent,
 ): Promise<number> {
+  if (args[0] === "scan")
+    return runScan(args.slice(1), root ?? (await findProjectRoot()));
+  if (args[0] === "hook")
+    return runHook(args.slice(1), root ?? (await findProjectRoot()));
   if (args[0] === "skills")
     return runIntent(
       args.slice(1),
@@ -599,6 +624,189 @@ export async function main(
     return 0;
   } finally {
     terminal?.close();
+  }
+}
+
+
+async function runScan(args: string[], root: string): Promise<number> {
+  let values: Record<string, unknown>;
+  try {
+    ({ values } = parseArgs({
+      args,
+      allowPositionals: false,
+      options: {
+        kind: { type: "string" },
+        changed: { type: "string" },
+        files: { type: "string" },
+        format: { type: "string", default: "both" },
+        output: { type: "string" },
+        "download-binaries": { type: "boolean" },
+        "fail-on-findings": { type: "boolean" },
+        "no-fail-on-findings": { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+      },
+    }));
+  } catch {
+    console.error(scanUsage);
+    return 2;
+  }
+  if (values.help) {
+    console.log(scanUsage);
+    return 0;
+  }
+  const kindArg = values.kind as string | undefined;
+  if (!kindArg || !["secrets", "code", "deps"].includes(kindArg)) {
+    console.error(scanUsage);
+    return 2;
+  }
+  const kind = kindArg as CodeScanKind | "deps";
+  if (!["sarif", "json", "both"].includes((values.format as string | undefined) ?? "both")) {
+    console.error(scanUsage);
+    return 2;
+  }
+  const changed = values.changed as string | undefined;
+  const filesArg = values.files as string | undefined;
+  if (changed !== undefined && filesArg !== undefined) {
+    console.error("--changed and --files are mutually exclusive");
+    return 2;
+  }
+  const format = ((values.format as string | undefined) ?? "both") as "sarif" | "json" | "both";
+  const config = await loadConfig(root, {});
+
+  if (values["download-binaries"]) {
+    const tools =
+      kind === "secrets"
+        ? ["betterleaks"]
+        : kind === "code"
+          ? ["opengrep"]
+          : [];
+    for (const tool of tools) {
+      if (!PINNED_BINARIES[tool]) {
+        console.error(`No pinned binary for ${tool}`);
+        return 1;
+      }
+      try {
+        await downloadBinary(tool);
+      } catch (error) {
+        console.error(
+          `Failed to download ${tool}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return 1;
+      }
+    }
+  }
+
+  let files: string[] | undefined;
+  if (filesArg !== undefined) {
+    files = filesArg
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } else if (changed !== undefined) {
+    try {
+      files = await resolveChangedFiles(root, changed);
+    } catch (error) {
+      console.error(
+        `Failed to resolve changed files: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+  }
+
+  const isAgent = Bun.env.AI_AGENT === "1";
+  const isCI = Bun.env.CI === "true" || Bun.env.CI === "1";
+  const interactive = !isCI && !isAgent && process.stdout.isTTY === true;
+
+  let result;
+  try {
+    if (kind === "deps") {
+      if (files !== undefined) {
+        console.error("--files/--changed do not apply to the deps kind");
+        return 2;
+      }
+      const { loadPackages, scanDeps } = await import("./code-scan.ts");
+      const packages = await loadPackages(root);
+      result = await scanDeps({ packages }, config);
+    } else {
+      result = await scanCode(kind as CodeScanKind, {
+        repoRoot: root,
+        files,
+        signal: new AbortController().signal,
+      }, config);
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+
+  const out = formatOutput(
+    result,
+    { kind: kind as CodeScanKind, isAgent, isCI, interactive, output: values.output as string | undefined },
+    format,
+  );
+  if (format !== "json") {
+    const sarifText = JSON.stringify(result.sarif, null, 2);
+    if (out.sarifOutput === "stdout") {
+      console.log(sarifText);
+    } else {
+      const dir = join(root, ".revet", "sarif");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(out.sarifOutput, sarifText);
+    }
+  }
+  console.log(out.text);
+
+  const failOnFindings = values["no-fail-on-findings"]
+    ? false
+    : values["fail-on-findings"] !== undefined
+      ? Boolean(values["fail-on-findings"])
+      : true;
+  if (!result.complete) return 1;
+  if (failOnFindings && result.failOnFindings) return 1;
+  return 0;
+}
+
+async function runHook(args: string[], root: string): Promise<number> {
+  const { values } = parseArgs({
+    args,
+    allowPositionals: false,
+    options: {
+      kind: { type: "string" },
+      mode: { type: "string", default: "pre-commit" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  const [sub] = args.filter((arg) => !arg.startsWith("--"));
+  if (values.help || sub === "help") {
+    console.log(hookUsage);
+    return 0;
+  }
+  if (!sub || !["install", "uninstall"].includes(sub)) {
+    console.error(hookUsage);
+    return 2;
+  }
+  if (!values.kind || !["secrets", "code"].includes(values.kind)) {
+    console.error(hookUsage);
+    return 2;
+  }
+  if (!["pre-commit", "pre-push"].includes(values.mode ?? "pre-commit")) {
+    console.error(hookUsage);
+    return 2;
+  }
+  const mode = (values.mode ?? "pre-commit") as HookMode;
+  const kind = values.kind as HookKind;
+  try {
+    if (sub === "install") {
+      const path = installHook(root, kind, mode);
+      console.log(`Installed ${mode} hook: ${path}`);
+    } else {
+      uninstallHook(root, kind, mode);
+      console.log(`Removed ${mode} hook.`);
+    }
+    return 0;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
   }
 }
 

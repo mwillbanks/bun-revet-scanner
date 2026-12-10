@@ -1,0 +1,117 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadPackages, scanDeps } from "../src/code-scan.ts";
+import { parseConfig } from "../src/config.ts";
+
+const roots: string[] = [];
+function project(): string {
+  const root = mkdtempSync(join(tmpdir(), "revet-deps-"));
+  roots.push(root);
+  return root;
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+const pkg = {
+  name: "is-number",
+  version: "7.0.0",
+  tarball: "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+};
+
+function writeLockfile(root: string) {
+  writeFileSync(
+    join(root, "bun.lock"),
+    JSON.stringify({
+      lockfileVersion: 2,
+      packages: {
+        "is-number": ["is-number@7.0.0", ""],
+        "@scope/pkg": ["@scope/pkg@1.2.3", ""],
+      },
+    }),
+  );
+}
+
+describe("loadPackages", () => {
+  test("parses the lockfile into ResolvedInput[]", async () => {
+    const root = project();
+    writeLockfile(root);
+    const packages = await loadPackages(root);
+    expect(packages).toEqual([
+      { name: "is-number", version: "7.0.0" },
+      { name: "@scope/pkg", version: "1.2.3" },
+    ]);
+  });
+
+  test("throws when the lockfile is missing", async () => {
+    const root = project();
+    await expect(loadPackages(root)).rejects.toThrow(/lockfile/i);
+  });
+});
+
+describe("scanDeps", () => {
+  test("converts findings into CodeScanFindings and a SARIF document", async () => {
+    const harness = {
+      calls: [] as string[],
+      async runner(request: { provider: string; packages: typeof pkg[] }) {
+        harness.calls.push(request.provider);
+        return {
+          findings: [
+            {
+              package: { name: "is-number", version: "7.0.0" },
+              id: "GHSA-x",
+              severity: "high" as const,
+              level: "fatal" as const,
+              description: "is-number has a known issue",
+              url: "https://example.com/advisory",
+            },
+          ],
+          complete: true,
+        };
+      },
+    };
+    const config = parseConfig({ fail_mode: "open" });
+    const result = await scanDeps(
+      { packages: [pkg] },
+      config,
+      {
+        runner: {
+          run: async (request: never) => {
+            const req = request as { provider: string; packages: typeof pkg[] };
+            return harness.runner(req);
+          },
+          close: () => {},
+        } as never,
+        verify: async () => true,
+      },
+    );
+    expect(result.findings.length).toBeGreaterThan(0);
+    expect(result.findings[0]).toMatchObject({
+      tool: "deps",
+      ruleId: "GHSA-x",
+      file: "is-number",
+    });
+    expect(result.sarif).toMatchObject({ version: "2.1.0" });
+    expect(result.complete).toBe(true);
+    expect(result.failOnFindings).toBe(true);
+  });
+
+  test("coverage failure marks the scan incomplete", async () => {
+    const config = parseConfig({ fail_mode: "closed" });
+    const result = await scanDeps(
+      { packages: [pkg] },
+      config,
+      {
+        runner: {
+          run: async () => ({ findings: [], complete: false }),
+          close: () => {},
+        } as never,
+        verify: async () => true,
+      },
+    );
+    expect(result.complete).toBe(false);
+  });
+});
