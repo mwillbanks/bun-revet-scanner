@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Features
 
 - Document `--staged` index scanning in the shipped `configure-revet` skill, correcting the
