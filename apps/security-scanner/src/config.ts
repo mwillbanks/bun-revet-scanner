@@ -19,6 +19,44 @@ export interface Stage {
   require: "all" | "any";
   on_failure: string;
 }
+export interface PolicyConfig {
+  mode: "fallback-tree" | "quorum" | "all-required" | "any";
+  quorum_min: number;
+  fatal_severities: Severity[];
+  warn_severities: Severity[];
+  tree: Stage[];
+}
+export interface SecretScanningConfig {
+  policy: PolicyConfig;
+  adapters: {
+    betterleaks: ProviderConfig;
+    kingfisher: ProviderConfig;
+    trufflehog: ProviderConfig;
+    custom: CustomProviderConfig[];
+  };
+}
+export interface CodeScanningConfig {
+  policy: PolicyConfig;
+  adapters: {
+    opengrep: ProviderConfig;
+    semgrep: ProviderConfig;
+    bearer: ProviderConfig;
+    "codex-security": ProviderConfig;
+    custom: CustomProviderConfig[];
+  };
+}
+export type KindScanningConfig = SecretScanningConfig | CodeScanningConfig;
+export const SECRET_SCAN_ADAPTERS = [
+  "betterleaks",
+  "kingfisher",
+  "trufflehog",
+] as const;
+export const CODE_SCAN_ADAPTERS = [
+  "opengrep",
+  "semgrep",
+  "bearer",
+  "codex-security",
+] as const;
 export interface ScannerConfig {
   fail_mode: "open" | "closed";
   global_timeout_ms: number;
@@ -45,6 +83,8 @@ export interface ScannerConfig {
     errors: boolean;
     headers: Record<string, string>;
   };
+  secret_scanning: SecretScanningConfig;
+  code_scanning: CodeScanningConfig;
 }
 export const SECRET_SERVICE = "bun-revet-scanner";
 export const BUILTIN_PROVIDERS = ["socket", "osv", "npm"] as const;
@@ -86,6 +126,86 @@ export const DEFAULT_CONFIG: ScannerConfig = {
     logs: true,
     errors: true,
     headers: {},
+  },
+  secret_scanning: {
+    policy: {
+      mode: "fallback-tree",
+      quorum_min: 1,
+      fatal_severities: ["malware", "critical", "high"],
+      warn_severities: ["medium", "low"],
+      tree: [
+        {
+          id: "primary",
+          adapters: ["betterleaks"],
+          require: "all",
+          on_failure: "apply_fail_mode",
+        },
+      ],
+    },
+    adapters: {
+      betterleaks: {
+        enabled: true,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      kingfisher: {
+        enabled: false,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      trufflehog: {
+        enabled: false,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      custom: [],
+    },
+  },
+  code_scanning: {
+    policy: {
+      mode: "fallback-tree",
+      quorum_min: 1,
+      fatal_severities: ["malware", "critical", "high"],
+      warn_severities: ["medium", "low"],
+      tree: [
+        {
+          id: "primary",
+          adapters: ["opengrep"],
+          require: "all",
+          on_failure: "apply_fail_mode",
+        },
+      ],
+    },
+    adapters: {
+      opengrep: {
+        enabled: true,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      semgrep: {
+        enabled: false,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      bearer: {
+        enabled: false,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      "codex-security": {
+        enabled: false,
+        timeout_ms: 10000,
+        batch_size: 100,
+        retries: 0,
+      },
+      custom: [],
+    },
   },
 };
 function object(value: unknown, label: string): Record<string, unknown> {
@@ -167,7 +287,14 @@ function stringArray(value: unknown, label: string): string[] {
     throw new Error(`Invalid ${label}`);
   return [...new Set(value as string[])];
 }
-function provider(value: unknown, custom = false): ProviderConfig {
+function provider(
+  value: unknown,
+  {
+    custom = false,
+    maxTimeoutMs = 5000,
+    allowSecretKey = true,
+  }: { custom?: boolean; maxTimeoutMs?: number; allowSecretKey?: boolean } = {},
+): ProviderConfig {
   const raw = object(value, "adapter");
   keys(
     raw,
@@ -176,20 +303,253 @@ function provider(value: unknown, custom = false): ProviderConfig {
       "timeout_ms",
       "batch_size",
       "retries",
-      "secret_key",
+      ...(allowSecretKey ? ["secret_key"] : []),
       ...(custom ? ["name", "module", "options"] : []),
     ],
     "adapter",
   );
   const result: ProviderConfig = {
     enabled: boolean(raw.enabled, "adapter.enabled"),
-    timeout_ms: integer(raw.timeout_ms, 1, 5000, "adapter.timeout_ms"),
+    timeout_ms: integer(raw.timeout_ms, 1, maxTimeoutMs, "adapter.timeout_ms"),
     batch_size: integer(raw.batch_size, 1, 1000, "adapter.batch_size"),
     retries: integer(raw.retries, 0, 3, "adapter.retries"),
   };
-  if (raw.secret_key !== undefined)
+  if (allowSecretKey && raw.secret_key !== undefined)
     result.secret_key = text(raw.secret_key, "adapter.secret_key");
   return result;
+}
+const KIND_PROVIDER = { maxTimeoutMs: 60000, allowSecretKey: false } as const;
+type ProviderOpts = NonNullable<Parameters<typeof provider>[1]>;
+function customAdapter(
+  entry: unknown,
+  prefix: string,
+  opts: ProviderOpts,
+): CustomProviderConfig {
+  const s = object(entry, `${prefix} adapter`);
+  const module = text(s.module, `${prefix}.module`);
+  if (
+    /^[a-z][a-z0-9+.-]*:/i.test(module) &&
+    !module.startsWith("/") &&
+    !/^[A-Za-z]:[\\/]/.test(module)
+  )
+    throw new Error(
+      "Custom adapters require trusted local paths or npm imports",
+    );
+  return {
+    ...provider(
+      { enabled: false, timeout_ms: 2000, batch_size: 100, retries: 0, ...s },
+      opts,
+    ),
+    name: text(s.name, `${prefix}.name`),
+    module,
+    options: object(s.options ?? {}, `${prefix}.options`),
+  };
+}
+function validateTree(stages: Stage[], names: string[]): void {
+  if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
+    throw new Error("Duplicate stage id");
+  for (const stage of stages) {
+    if (stage.adapters.some((name) => !names.includes(name)))
+      throw new Error("Stage references a missing or disabled adapter");
+    if (
+      stage.on_failure !== "apply_fail_mode" &&
+      !stage.on_failure.startsWith("fallback_to:")
+    )
+      throw new Error("Invalid stage failure action");
+  }
+  const visited = new Set<string>();
+  let stage: Stage | undefined = stages[0];
+  while (stage) {
+    if (visited.has(stage.id)) throw new Error("Policy cycle");
+    visited.add(stage.id);
+    if (stage.on_failure === "apply_fail_mode") break;
+    const next = stage.on_failure.slice("fallback_to:".length);
+    stage = stages.find((item) => item.id === next);
+    if (!stage) throw new Error("Missing fallback stage");
+  }
+  if (visited.size !== stages.length)
+    throw new Error("Unreachable policy stage");
+}
+
+function parseKindScanning(
+  provided: unknown,
+  kind: "secrets",
+  hasExplicitTree?: boolean,
+): SecretScanningConfig;
+function parseKindScanning(
+  provided: unknown,
+  kind: "code",
+  hasExplicitTree?: boolean,
+): CodeScanningConfig;
+function parseKindScanning(
+  provided: unknown,
+  kind: "secrets" | "code",
+  hasExplicitTree = false,
+): KindScanningConfig {
+  const defaults =
+    kind === "secrets"
+      ? DEFAULT_CONFIG.secret_scanning
+      : DEFAULT_CONFIG.code_scanning;
+  const allowedAdapters =
+    kind === "secrets" ? SECRET_SCAN_ADAPTERS : CODE_SCAN_ADAPTERS;
+  const label = kind === "secrets" ? "secret_scanning" : "code_scanning";
+  const merged = merge(
+    defaults as unknown as Record<string, unknown>,
+    object(provided ?? {}, label),
+  );
+  keys(merged, ["policy", "adapters"], label);
+
+  const p = object(merged.policy, `${label}.policy`);
+  keys(
+    p,
+    ["mode", "quorum_min", "fatal_severities", "warn_severities", "tree"],
+    `${label}.policy`,
+  );
+  const severity = (value: unknown, item: string): Severity[] =>
+    stringArray(value, item).map((name) => choice(name, SEVERITIES, item));
+  if (!Array.isArray(p.tree) || !p.tree.length)
+    throw new Error(`Invalid ${label}.policy.tree`);
+  const tree = p.tree.map((entry: unknown): Stage => {
+    const s = object(entry, `${label}.stage`);
+    keys(s, ["id", "adapters", "require", "on_failure"], `${label}.stage`);
+    const adapters = stringArray(s.adapters, `${label}.stage.adapters`);
+    if (!adapters.length) throw new Error(`Empty ${label} stage adapters`);
+    return {
+      id: text(s.id, `${label}.stage.id`),
+      adapters,
+      require: choice(
+        s.require ?? "all",
+        ["all", "any"],
+        `${label}.stage.require`,
+      ),
+      on_failure: text(
+        s.on_failure ?? "apply_fail_mode",
+        `${label}.stage.on_failure`,
+      ),
+    };
+  });
+
+  const a = object(merged.adapters, `${label}.adapters`);
+  keys(a, [...allowedAdapters, "custom"], `${label}.adapters`);
+  const adapters: Record<string, ProviderConfig> = {};
+  for (const name of allowedAdapters) {
+    adapters[name] = provider(
+      a[name] ?? defaults.adapters[name as never],
+      KIND_PROVIDER,
+    );
+  }
+  if (!Array.isArray(a.custom))
+    throw new Error(`Invalid ${label}.adapters.custom`);
+  const custom = a.custom.map((entry: unknown) =>
+    customAdapter(entry, `${label}.custom`, {
+      ...KIND_PROVIDER,
+      custom: true,
+    }),
+  );
+  const policy: PolicyConfig = {
+    mode: choice(
+      p.mode,
+      ["fallback-tree", "quorum", "all-required", "any"],
+      `${label}.policy.mode`,
+    ),
+    quorum_min: integer(p.quorum_min, 1, 100, `${label}.policy.quorum_min`),
+    fatal_severities: severity(p.fatal_severities, `${label}.fatal_severities`),
+    warn_severities: severity(p.warn_severities, `${label}.warn_severities`),
+    tree,
+  };
+  const kindConfig = {
+    policy,
+    adapters: { ...adapters, custom },
+  };
+  const names = [
+    ...allowedAdapters
+      .filter((name) => adapters[name]?.enabled)
+      .map((name) => name),
+    ...custom.filter((item) => item.enabled).map((item) => item.name),
+  ];
+  const customNames = custom.map((item) => item.name);
+  if (
+    customNames.some((name) =>
+      (allowedAdapters as readonly string[]).includes(name),
+    ) ||
+    new Set(customNames).size !== customNames.length
+  )
+    throw new Error("Duplicate adapter name");
+  if (!names.length) throw new Error("Enable at least one adapter");
+  // Mirror the dependency default-tree rebuild: without an explicit tree,
+  // a disabled default adapter would leave the default tree referencing a
+  // disabled adapter, so rebuild it from the enabled adapters (first as
+  // primary, the rest as a fallback secondary).
+  if (!hasExplicitTree && !adapters[allowedAdapters[0]!]?.enabled) {
+    const [first, ...rest] = names;
+    const defaultStage = defaults.policy.tree[0]!;
+    policy.tree = rest.length
+      ? [
+          {
+            ...defaultStage,
+            adapters: [first!],
+            on_failure: "fallback_to:secondary",
+          },
+          {
+            id: "secondary",
+            adapters: rest,
+            require: "any",
+            on_failure: "apply_fail_mode",
+          },
+        ]
+      : [
+          {
+            ...defaultStage,
+            adapters: [first!],
+            on_failure: "apply_fail_mode",
+          },
+        ];
+  }
+  if (policy.mode === "quorum" && policy.quorum_min > names.length)
+    throw new Error("Impossible quorum");
+  if (policy.mode !== "fallback-tree") {
+    // The tree is unused outside fallback-tree mode (scanCode runs the
+    // enabled adapters directly), so do not validate its stage references.
+    return kindConfig as KindScanningConfig;
+  }
+  validateTree(policy.tree, names);
+  return kindConfig as KindScanningConfig;
+}
+
+export function codeScanningConfig(
+  config: ScannerConfig,
+  kind: "secrets" | "code",
+): KindScanningConfig {
+  return kind === "secrets" ? config.secret_scanning : config.code_scanning;
+}
+
+export function enabledCodeAdapters(
+  config: ScannerConfig,
+  kind: "secrets" | "code",
+): string[] {
+  const kindConfig = codeScanningConfig(config, kind);
+  const names: string[] = [];
+  for (const [name, adapter] of Object.entries(kindConfig.adapters)) {
+    if (name === "custom") {
+      for (const item of adapter as CustomProviderConfig[])
+        if (item.enabled) names.push(item.name);
+      continue;
+    }
+    if ((adapter as ProviderConfig).enabled) names.push(name);
+  }
+  return names;
+}
+
+function hasExplicitKindTree(section: unknown): boolean {
+  if (!section || typeof section !== "object" || Array.isArray(section))
+    return false;
+  const policy = (section as Record<string, unknown>).policy;
+  return (
+    !!policy &&
+    typeof policy === "object" &&
+    !Array.isArray(policy) &&
+    Object.hasOwn(policy, "tree")
+  );
 }
 export function parseConfig(input: unknown = {}): ScannerConfig {
   const provided = object(input, "configuration");
@@ -207,6 +567,8 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
       "policy",
       "adapters",
       "telemetry",
+      "secret_scanning",
+      "code_scanning",
     ],
     "configuration",
   );
@@ -241,27 +603,9 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     };
   });
   if (!Array.isArray(a.custom)) throw new Error("Invalid adapters.custom");
-  const custom = a.custom.map((entry: unknown): CustomProviderConfig => {
-    const s = object(entry, "custom adapter");
-    const module = text(s.module, "custom.module");
-    if (
-      /^[a-z][a-z0-9+.-]*:/i.test(module) &&
-      !module.startsWith("/") &&
-      !/^[A-Za-z]:[\\/]/.test(module)
-    )
-      throw new Error(
-        "Custom adapters require trusted local paths or npm imports",
-      );
-    return {
-      ...provider(
-        { enabled: false, timeout_ms: 2000, batch_size: 100, retries: 0, ...s },
-        true,
-      ),
-      name: text(s.name, "custom.name"),
-      module,
-      options: object(s.options ?? {}, "custom.options"),
-    };
-  });
+  const custom = a.custom.map((entry: unknown) =>
+    customAdapter(entry, "custom", { custom: true }),
+  );
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(
     object(t.headers, "telemetry.headers"),
@@ -311,6 +655,16 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
       errors: boolean(t.errors, "telemetry.errors"),
       headers,
     },
+    secret_scanning: parseKindScanning(
+      raw.secret_scanning,
+      "secrets",
+      hasExplicitKindTree(provided.secret_scanning),
+    ),
+    code_scanning: parseKindScanning(
+      raw.code_scanning,
+      "code",
+      hasExplicitKindTree(provided.code_scanning),
+    ),
   };
   if (t.endpoint !== undefined) {
     const endpoint = new URL(text(t.endpoint, "telemetry.endpoint"));
@@ -376,30 +730,7 @@ export function validatePolicy(config: ScannerConfig): void {
   )
     throw new Error("Impossible quorum");
   if (config.policy.mode !== "fallback-tree") return;
-  const stages = config.policy.tree;
-  if (new Set(stages.map((stage) => stage.id)).size !== stages.length)
-    throw new Error("Duplicate stage id");
-  for (const stage of stages) {
-    if (stage.adapters.some((name) => !names.includes(name)))
-      throw new Error("Stage references a missing or disabled adapter");
-    if (
-      stage.on_failure !== "apply_fail_mode" &&
-      !stage.on_failure.startsWith("fallback_to:")
-    )
-      throw new Error("Invalid stage failure action");
-  }
-  const visited = new Set<string>();
-  let stage: Stage | undefined = stages[0];
-  while (stage) {
-    if (visited.has(stage.id)) throw new Error("Policy cycle");
-    visited.add(stage.id);
-    if (stage.on_failure === "apply_fail_mode") break;
-    const next = stage.on_failure.slice("fallback_to:".length);
-    stage = stages.find((item) => item.id === next);
-    if (!stage) throw new Error("Missing fallback stage");
-  }
-  if (visited.size !== stages.length)
-    throw new Error("Unreachable policy stage");
+  validateTree(config.policy.tree, names);
 }
 async function optionalFile(path: string): Promise<string | undefined> {
   try {
@@ -465,9 +796,14 @@ export async function loadConfig(
     else throw new Error(`Unknown environment override: ${name}`);
   }
   const config = parseConfig(merge(base, overrides));
-  for (const custom of config.adapters.custom) {
+  const resolveCustom = (custom: CustomProviderConfig) => {
     if (custom.module.startsWith("."))
       custom.module = resolve(root, custom.module);
-  }
+  };
+  for (const custom of config.adapters.custom) resolveCustom(custom);
+  for (const custom of config.secret_scanning.adapters.custom)
+    resolveCustom(custom);
+  for (const custom of config.code_scanning.adapters.custom)
+    resolveCustom(custom);
   return config;
 }

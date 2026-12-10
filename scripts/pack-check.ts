@@ -95,6 +95,9 @@ async function qualify(directory: string, archive: string) {
     ["Enabled adapters:", "osv,npm"],
     ["Policy:", "quorum"],
     ["Required providers", "2"],
+    ["Configure secret scanning?", "yes"],
+    ["Enabled secret-scanning adapters:", ""],
+    ["Configure code scanning?", "no"],
     ["Enable OTLP telemetry?", "no"],
     ["Set up Revet Agent Skills", "yes"],
     ["Apply these changes?", "yes"],
@@ -136,6 +139,13 @@ async function qualify(directory: string, archive: string) {
       socket: { enabled: false },
       osv: { enabled: true },
       npm: { enabled: true },
+    },
+    secret_scanning: {
+      adapters: {
+        betterleaks: { enabled: true },
+        kingfisher: { enabled: false },
+        trufflehog: { enabled: false },
+      },
     },
   });
   assert.equal(

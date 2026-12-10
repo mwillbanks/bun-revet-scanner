@@ -1,9 +1,6 @@
 # Bun Revet Scanner
 
-Screen public npm dependencies before Bun installs them. By default, Socket scans first.
-If Socket cannot provide full coverage, OSV and npm run in parallel. Either can satisfy
-fallback coverage. Configure a different fallback tree or use quorum, all-required, or any-provider
-mode to run your enabled adapters without a primary stage.
+Bun Revet Scanner is three scanners in one tool, sharing one configuration, policy model, and SARIF output. Dependency scanning runs at Bun install time: by default Socket scans first, and if Socket cannot provide full coverage, OSV and npm run in parallel, either of which can satisfy fallback coverage (or configure a different fallback tree, quorum, all-required, or any-provider mode). Secret scanning (`scan --kind secrets`, `betterleaks` by default, with `kingfisher` and `trufflehog` as alternatives) and code scanning (`scan --kind code`, `opengrep` by default, with `semgrep`, `bearer`, and `codex-security` as alternatives) run from the CLI, from git hooks, or in CI via the GitHub Action, and emit SARIF (with a JSON document alongside it).
 
 ## Install
 
@@ -16,21 +13,96 @@ bun run bun-revet-scanner init
 bun install
 ```
 
-Choose enabled adapters and a policy in setup. The command saves your selections in
-`revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]`
-in `bunfig.toml`. It does not install the scanner package or replace an existing scanner.
-
-Setup also offers opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. Skills use
-exact allowlist entries and respect existing exclusions. Setup installs Intent as a development
-dependency only after you opt into skills and confirm.
+Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`) and policy, whether to configure secret scanning ("Configure secret scanning?") and code scanning ("Configure code scanning?") — separately, with a built-in adapter selection for each — plus opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. The command saves your selections in `revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]` in `bunfig.toml`. It does not install the scanner package or replace an existing scanner. Skills use exact allowlist entries and respect existing exclusions; setup installs Intent as a development dependency only after you opt into skills and confirm.
 
 ## Configure
 
-Use `revet-scanner.toml` or the `revetScanner` object in `package.json`. Environment overrides use
-`REVET_SCANNER_*`. By default, incomplete provider coverage produces a diagnostic without hiding
-known advisories. Set `fail_mode = "closed"` to require coverage. Bun stops for fatal advisories
-and also stops for warn advisories in a noninteractive install.
+Configuration lives in `revet-scanner.toml`, with per-kind sections `[secret_scanning]` and `[code_scanning]` for the secret and code adapters and policies. Settings from the `revetScanner` object in `package.json` provide defaults that `revet-scanner.toml` overrides; `REVET_SCANNER_*` environment variables override both for the settings they support (for example `REVET_SCANNER_FAIL_MODE`). By default, incomplete dependency-provider coverage produces a diagnostic without hiding known advisories; set `fail_mode = "closed"` to require coverage. Bun stops for fatal advisories and also stops for warn advisories in a noninteractive install.
 
-Only eligible public npm coordinates go to providers. Keep Bun's minimum release age and
-lifecycle-script trust settings enabled where appropriate. Telemetry is off unless configured.
-For full configuration, see the [documentation](https://mwillbanks.github.io/bun-revet-scanner/).
+Only eligible public npm coordinates go to dependency providers. Secret and code scans run locally; the only output that leaves your machine is the SARIF or JSON report you choose to publish. Keep Bun's minimum release age and lifecycle-script trust settings enabled where appropriate. Telemetry is off unless configured. For full configuration, see the [documentation](https://mwillbanks.github.io/bun-revet-scanner/).
+
+## Scan
+
+Run code, secret, or dependency scans directly from the CLI and export SARIF or a JSON document:
+
+```sh
+# Full code scan (default: opengrep)
+bun run bun-revet-scanner scan --kind code
+
+# Changed files only (merge-base semantics)
+bun run bun-revet-scanner scan --kind secrets --changed main
+
+# Explicit file list (used by pre-commit hooks)
+bun run bun-revet-scanner scan --kind code --files "$(printf 'src/a.ts\nsrc/b.ts')"
+
+# Staged content only
+bun run bun-revet-scanner scan --kind secrets --staged
+
+# Dependency scan (reads the project lockfile)
+bun run bun-revet-scanner scan --kind deps
+```
+
+Options:
+
+- `--kind secrets|code|deps` — the scan kind (required).
+- `--changed <base>` — scan only files changed since `<base>` (merge-base semantics, excludes deleted files); `--changed-head <ref>` sets the diff head instead of `HEAD` and requires `--changed`.
+- `--files <list>` — scan an explicit newline-separated file list.
+- `--staged` — scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
+- `--format sarif|json|both` — output format (default `both`).
+- `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
+- `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning; it is a no-op for `--kind deps`.
+- `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
+
+`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
+
+### Secret and code scanning configuration
+
+Per-kind adapter and policy configuration lives in `revet-scanner.toml` under `[secret_scanning]` and `[code_scanning]`:
+
+```toml
+[secret_scanning]
+policy = { mode = "fallback-tree", tree = [{ id = "primary", adapters = ["betterleaks"], require = "all", on_failure = "apply_fail_mode" }] }
+
+[secret_scanning.adapters.betterleaks]
+enabled = true
+timeout_ms = 10000
+
+[secret_scanning.adapters.kingfisher]
+enabled = false
+
+[code_scanning]
+policy = { mode = "fallback-tree", tree = [{ id = "primary", adapters = ["opengrep"], require = "all", on_failure = "apply_fail_mode" }] }
+
+[code_scanning.adapters.opengrep]
+enabled = true
+timeout_ms = 10000
+```
+
+Secrets adapters: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`. Code adapters: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`. Custom adapters load from a module path and must export `{ adapter: { scan(...) } }`.
+
+### Hooks
+
+Install a git hook that runs the scan on staged or changed files:
+
+```sh
+bun run bun-revet-scanner hook install --kind secrets --mode pre-commit
+bun run bun-revet-scanner hook install --kind code --mode pre-push
+bun run bun-revet-scanner hook uninstall --kind secrets --mode pre-commit
+```
+
+The pre-commit hook scans the staged content (via `--staged`, so it sees exactly what would be committed). The pre-push hook reads each pushed ref from Git's pre-push stdin and scans the files being pushed: it diffs against the remote SHA being updated when one is present, otherwise against the merge-base with the remote ref, the pushed branch's upstream, or `HEAD`'s upstream, falling back to a full scan of the pushed ref when no base is available. Hooks are marked as managed by the scanner and are never overwritten without consent.
+
+## GitHub Action
+
+A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so shallow checkouts can resolve it, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+
+```yaml
+uses: mwillbanks/bun-revet-scanner@v0
+with:
+  kind: code
+  base: main
+  format: sarif
+  fail-on-findings: "true"
+```
+
+Uploading the SARIF file (the `sarif`/`both` formats) to code scanning or artifact storage is left to your workflow.

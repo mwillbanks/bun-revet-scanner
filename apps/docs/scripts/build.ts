@@ -30,7 +30,7 @@ export async function rewriteContent(
         if (/\.md(?:#.*)?$/.test(href)) {
           const [file, hash] = href.split("#");
           const target = pages.find(
-            (page) => page.file === posix.basename(file ?? ""),
+            (page) => posix.basename(page.file) === posix.basename(file ?? ""),
           );
           if (!target) {
             failure = new Error(`Unknown documentation page: ${href}`);
@@ -64,10 +64,21 @@ export function renderPage(
   base: string,
   intro = "",
 ): string {
-  const nav = pages
+  const sections = new Map<string, (typeof pages)[number][]>();
+  for (const page of pages) {
+    const group = sections.get(page.section) ?? [];
+    group.push(page);
+    sections.set(page.section, group);
+  }
+  const nav = [...sections.entries()]
     .map(
-      (page) =>
-        `<li><a href="${pagePath(base, page.slug)}"${page.slug === slug ? ' aria-current="page"' : ""}>${Bun.escapeHTML(page.title)}</a></li>`,
+      ([section, group]) =>
+        `<h2 class="nav-section">${Bun.escapeHTML(section)}</h2><ul>${group
+          .map(
+            (page) =>
+              `<li><a href="${pagePath(base, page.slug)}"${page.slug === slug ? ' aria-current="page"' : ""}>${Bun.escapeHTML(page.title)}</a></li>`,
+          )
+          .join("")}</ul>`,
     )
     .join("");
   return `<!doctype html>
@@ -96,7 +107,7 @@ export function renderPage(
         <ul id="search-results"></ul>
         <noscript>Use the navigation to browse documentation.</noscript>
       </section>
-      <nav aria-label="Documentation"><ul>${nav}</ul></nav>
+      <nav aria-label="Documentation">${nav}</nav>
     </aside>
     <main id="content">
       ${

@@ -101,6 +101,20 @@ aside {
 nav ul {
   list-style: none;
   padding: 0;
+  margin: 0;
+}
+.nav-section {
+  margin: 1.1rem 0 0.35rem;
+  padding: 0 0.7rem;
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.nav-section:first-child {
+  margin-top: 0.35rem;
 }
 nav a {
   display: block;

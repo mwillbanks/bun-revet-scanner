@@ -1,0 +1,66 @@
+# Code scanning
+
+Code scanning looks for security findings in source code, using the same scan command, policy model, and SARIF output as secret scanning:
+
+```sh
+bun run bun-revet-scanner scan --kind code
+bun run bun-revet-scanner scan --kind code --changed main
+bun run bun-revet-scanner scan --kind code --files "$(printf 'src/a.ts\nsrc/b.ts')"
+```
+
+## Targets
+
+One target selector is allowed at a time:
+
+- No selector: scan the whole repository root.
+- `--changed <base>`: files changed since the merge-base of `<base>` and `HEAD`, excluding deleted files. `--changed-head <ref>` overrides the head (used by the pre-push hook).
+- `--files <list>`: a newline-separated file list.
+- `--staged`: the staged content from the Git index, materialized into a temporary snapshot so adapters scan exactly what would be committed.
+
+If the selected target list is empty, the scan is a clean no-op and no adapter runs.
+
+## Adapters
+
+The default adapter is `opengrep`. It runs `opengrep scan --sarif` against the target and parses the SARIF from stdout; a non-zero tool exit means the run is incomplete even when SARIF was emitted. Use `--download-binaries` to fetch the pinned, checksum-verified opengrep binary; otherwise an `opengrep` binary on `PATH` is used, and a missing binary fails that adapter.
+
+Configuration also recognizes `semgrep`, `bearer`, and `codex-security` adapter settings (disabled by default), but Bun Revet Scanner ships no built-in implementation for them today. Enabling one makes that runner fail to load; the policy then evaluates it as a failed adapter rather than rejecting the whole scan. To run a different code scanner, write a [custom adapter](../plugins.md#code-scanning-adapters).
+
+```toml
+[code_scanning]
+policy = { mode = "fallback-tree", tree = [{ id = "primary", adapters = ["opengrep"], require = "all", on_failure = "apply_fail_mode" }] }
+
+[code_scanning.adapters.opengrep]
+enabled = true
+timeout_ms = 10000
+```
+
+The default policy fails the scan on malware, critical, and high findings. `--fail-on-findings` (the default) and `--no-fail-on-findings` control whether fatal findings fail the command; an incomplete scan always fails.
+
+## Output
+
+`--format sarif|json|both` (default `both`) selects the output. SARIF with the default `sarif` format goes to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs; only in an interactive terminal it is written to `.revet/sarif/code-<timestamp>.sarif`. `--output <path>` forces a path and is also honored by `--format json`, which emits a single valid JSON document containing the findings and scan metadata.
+
+## Hooks
+
+```sh
+bun run bun-revet-scanner hook install --kind code --mode pre-commit
+bun run bun-revet-scanner hook install --kind code --mode pre-push
+```
+
+The pre-commit hook scans staged files (`--staged`). The pre-push hook scans files changed since the merge-base with the push target (or the branch upstream when no push ref is available), falling back to a full scan. Hooks are marked as managed by the scanner and are never overwritten without consent; `hook uninstall` removes only a managed hook.
+
+## GitHub Action
+
+The reusable composite action at `action.yml` accepts `kind: code`:
+
+```yaml
+uses: mwillbanks/bun-revet-scanner@v0
+with:
+  kind: code
+  base: main
+  format: sarif
+```
+
+Inputs: `kind` (required, default `code`), `base` (omit for a full scan), `format` (`sarif` by default, or `json`/`both`), `fail-on-findings` (default `"true"`), and `download-binaries` (default `"true"`; skipped when `revet-scanner.toml` enables only alternative or custom adapters). The action writes the selected output to `revet-results.sarif` — SARIF with the `sarif`/`both` formats, or a JSON document with `format: json`. Uploading the SARIF file to code scanning or artifact storage is left to your workflow.
+
+See [Configuration](../configuration.md), [Secret scanning](secrets.md), and [Plugins](../plugins.md).

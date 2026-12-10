@@ -168,3 +168,241 @@ test("merge package, TOML and environment then resolve workspace roots", async (
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("per-kind secret/code scanning sections default to betterleaks and opengrep", () => {
+  const config = parseConfig();
+  expect(config.secret_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["betterleaks"],
+  ]);
+  expect(config.code_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["opengrep"],
+  ]);
+  expect(config.secret_scanning.adapters.betterleaks.enabled).toBe(true);
+  expect(config.code_scanning.adapters.opengrep.enabled).toBe(true);
+  expect(config.secret_scanning.adapters.custom).toEqual([]);
+  expect(config.code_scanning.adapters.custom).toEqual([]);
+});
+
+test("per-kind sections parse custom adapters as arrays of tables", () => {
+  const config = parseConfig({
+    secret_scanning: {
+      adapters: {
+        custom: [
+          {
+            name: "my-secret-adapter",
+            module: "./tools/secret-adapter.ts",
+            options: { mode: "strict" },
+          },
+        ],
+      },
+    },
+  });
+  expect(config.secret_scanning.adapters.custom).toHaveLength(1);
+  expect(config.secret_scanning.adapters.custom[0]?.name).toBe(
+    "my-secret-adapter",
+  );
+  expect(config.secret_scanning.adapters.custom[0]?.options).toEqual({
+    mode: "strict",
+  });
+});
+
+test("per-kind sections reject invalid stages, duplicates and unknown keys", () => {
+  expect(() =>
+    parseConfig({
+      secret_scanning: { policy: { tree: [{ id: "x", adapters: ["nope"] }] } },
+    }),
+  ).toThrow();
+  expect(() =>
+    parseConfig({
+      code_scanning: {
+        adapters: {
+          custom: [
+            { name: "a", module: "./a.ts" },
+            { name: "a", module: "./b.ts" },
+          ],
+        },
+      },
+    }),
+  ).toThrow();
+  expect(() =>
+    parseConfig({
+      secret_scanning: { adapters: { betterleaks: { other: true } } },
+    }),
+  ).toThrow();
+  expect(() => parseConfig({ secret_scanning: { unknown: true } })).toThrow();
+});
+
+test("per-kind default tree rebuilds from enabled adapters when default is disabled", () => {
+  const secrets = parseConfig({
+    secret_scanning: {
+      adapters: {
+        betterleaks: { enabled: false },
+        kingfisher: { enabled: true },
+      },
+    },
+  });
+  expect(secrets.secret_scanning.policy.tree).toEqual([
+    {
+      id: "primary",
+      adapters: ["kingfisher"],
+      require: "all",
+      on_failure: "apply_fail_mode",
+    },
+  ]);
+  const code = parseConfig({
+    code_scanning: {
+      adapters: { opengrep: { enabled: false }, semgrep: { enabled: true } },
+    },
+  });
+  expect(code.code_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["semgrep"],
+  ]);
+  // Multiple alternatives mirror the dependency shape: first primary, rest secondary.
+  const multi = parseConfig({
+    code_scanning: {
+      adapters: {
+        opengrep: { enabled: false },
+        semgrep: { enabled: true },
+        bearer: { enabled: true },
+      },
+    },
+  });
+  expect(multi.code_scanning.policy.tree).toEqual([
+    {
+      id: "primary",
+      adapters: ["semgrep"],
+      require: "all",
+      on_failure: "fallback_to:secondary",
+    },
+    {
+      id: "secondary",
+      adapters: ["bearer"],
+      require: "any",
+      on_failure: "apply_fail_mode",
+    },
+  ]);
+  // Default still enabled: default tree is unchanged.
+  expect(
+    parseConfig({
+      code_scanning: { adapters: { semgrep: { enabled: true } } },
+    }).code_scanning.policy.tree.map((s) => s.adapters),
+  ).toEqual([["opengrep"]]);
+});
+
+test("non-fallback-tree modes load without validating the unused tree", () => {
+  // #44 + #50 interplay: mode=any, default disabled, alternative enabled.
+  const config = parseConfig({
+    code_scanning: {
+      policy: { mode: "any" },
+      adapters: { opengrep: { enabled: false }, semgrep: { enabled: true } },
+    },
+  });
+  expect(config.code_scanning.policy.mode).toBe("any");
+  expect(config.code_scanning.policy.tree.map((s) => s.adapters)).toEqual([
+    ["semgrep"],
+  ]);
+  // Explicit tree referencing a disabled adapter is unused in mode=any.
+  const explicit = parseConfig({
+    secret_scanning: {
+      policy: {
+        mode: "any",
+        tree: [{ id: "primary", adapters: ["betterleaks"] }],
+      },
+      adapters: {
+        betterleaks: { enabled: false },
+        trufflehog: { enabled: true },
+      },
+    },
+  });
+  expect(explicit.secret_scanning.policy.tree[0]?.adapters).toEqual([
+    "betterleaks",
+  ]);
+});
+
+test("per-kind fallback-tree rejects unreachable stages", () => {
+  const tree = [
+    { id: "primary", adapters: ["betterleaks"], on_failure: "apply_fail_mode" },
+    { id: "orphan", adapters: ["betterleaks"], on_failure: "apply_fail_mode" },
+  ];
+  expect(() => parseConfig({ secret_scanning: { policy: { tree } } })).toThrow(
+    "Unreachable policy stage",
+  );
+  expect(() =>
+    parseConfig({
+      code_scanning: {
+        policy: {
+          tree: tree.map((s) => ({ ...s, adapters: ["opengrep"] })),
+        },
+      },
+    }),
+  ).toThrow("Unreachable policy stage");
+});
+
+test("explicit per-kind tree is respected and still validated in fallback-tree mode", () => {
+  const config = parseConfig({
+    code_scanning: {
+      policy: {
+        tree: [
+          {
+            id: "only",
+            adapters: ["semgrep"],
+            require: "any",
+            on_failure: "apply_fail_mode",
+          },
+        ],
+      },
+      adapters: { opengrep: { enabled: false }, semgrep: { enabled: true } },
+    },
+  });
+  expect(config.code_scanning.policy.tree).toEqual([
+    {
+      id: "only",
+      adapters: ["semgrep"],
+      require: "any",
+      on_failure: "apply_fail_mode",
+    },
+  ]);
+  // Explicit tree identical to the default shape must not be rebuilt.
+  expect(() =>
+    parseConfig({
+      secret_scanning: {
+        policy: {
+          tree: [
+            {
+              id: "primary",
+              adapters: ["betterleaks"],
+              require: "all",
+              on_failure: "apply_fail_mode",
+            },
+          ],
+        },
+        adapters: {
+          betterleaks: { enabled: false },
+          kingfisher: { enabled: true },
+        },
+      },
+    }),
+  ).toThrow("Stage references a missing or disabled adapter");
+});
+
+test("per-kind sections resolve custom module paths against the project root", async () => {
+  const root = await mkdtemp(join(tmpdir(), "revet-kind-"));
+  try {
+    await Bun.write(
+      join(root, "revet-scanner.toml"),
+      [
+        "[secret_scanning]",
+        "policy = { mode = 'fallback-tree', tree = [{ id = 'primary', adapters = ['betterleaks'], require = 'all', on_failure = 'apply_fail_mode' }] }",
+        "[[secret_scanning.adapters.custom]]",
+        "name = 'my-adapter'",
+        "module = './tools/adapter.ts'",
+      ].join("\n"),
+    );
+    const config = await loadConfig(root);
+    expect(config.secret_scanning.adapters.custom[0]?.module).toBe(
+      join(root, "tools/adapter.ts"),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

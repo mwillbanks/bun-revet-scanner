@@ -75,6 +75,11 @@ describe("configureBunfig", () => {
 });
 
 describe("init", () => {
+  const queueTerminal = (answers: string[]) => () => ({
+    question: async () => answers.shift()!,
+    close() {},
+  });
+
   test("creates the project config and updates Bun without changing unrelated content", () => {
     const root = project();
     const bunfig = join(root, "bunfig.toml");
@@ -167,7 +172,7 @@ describe("init", () => {
       file,
       '# custom settings\nfail_mode = "closed"\n\n[policy] # retained\nmode = "any" # choice\n\n[adapters.socket]\nenabled = true # keep\ntimeout_ms = 1234\n',
     );
-    const answers = ["osv,npm", "quorum", "2", "", "", "yes"];
+    const answers = ["osv,npm", "quorum", "2", "", "", "", "", "yes"];
     await main(["init"], root, () => ({
       question: async () => answers.shift()!,
       close() {},
@@ -199,7 +204,7 @@ module = "./internal.ts"
 enabled = false
 `;
     writeFileSync(file, original);
-    const incompatible = ["osv", "fallback-tree", "", ""];
+    const incompatible = ["osv", "fallback-tree", "", "", "", ""];
     await expect(
       main(["init"], root, () => ({
         question: async () => incompatible.shift()!,
@@ -208,7 +213,7 @@ enabled = false
     ).rejects.toThrow("Stage references a missing or disabled adapter");
     expect(readFileSync(file, "utf8")).toBe(original);
 
-    const compatible = ["socket", "all-required", "", "", "", "yes"];
+    const compatible = ["socket", "all-required", "", "", "", "", "", "yes"];
     await main(["init"], root, () => ({
       question: async () => compatible.shift()!,
       close() {},
@@ -317,7 +322,7 @@ enabled = false
     for (const [answers, message] of [
       [["bad"], "Choose adapter names"],
       [["osv", "bad"], "Choose fallback-tree"],
-      [["osv", "quorum", "2", "", ""], "Impossible quorum"],
+      [["osv", "quorum", "2", "", "", "", ""], "Impossible quorum"],
     ] as const) {
       const input = [...answers];
       await expect(
@@ -463,6 +468,137 @@ enabled = false
       );
       expect(await Bun.file(join(root, "bunfig.toml")).exists()).toBe(false);
     }
+  });
+
+  test("configures only secret scanning with a selected adapter subset", async () => {
+    const root = project();
+    const answers = ["", "", "yes", "kingfisher", "", "", "", "", "yes"];
+    await main(["init"], root, queueTerminal(answers));
+    const text = readFileSync(join(root, "revet-scanner.toml"), "utf8");
+    expect(text).toContain("[secret_scanning.adapters.kingfisher]");
+    expect(Bun.TOML.parse(text)).toMatchObject({
+      secret_scanning: {
+        adapters: {
+          betterleaks: { enabled: false },
+          kingfisher: { enabled: true },
+          trufflehog: { enabled: false },
+        },
+      },
+    });
+    expect(text).not.toContain("code_scanning");
+  });
+
+  test("configures only code scanning with a selected adapter subset", async () => {
+    const root = project();
+    const answers = ["", "", "", "yes", "semgrep", "", "", "", "yes"];
+    await main(["init"], root, queueTerminal(answers));
+    const text = readFileSync(join(root, "revet-scanner.toml"), "utf8");
+    expect(text).toContain("[code_scanning.adapters.semgrep]");
+    expect(Bun.TOML.parse(text)).toMatchObject({
+      code_scanning: {
+        adapters: {
+          opengrep: { enabled: false },
+          semgrep: { enabled: true },
+          bearer: { enabled: false },
+          "codex-security": { enabled: false },
+        },
+      },
+    });
+    expect(text).not.toContain("secret_scanning");
+  });
+
+  test("keeps current defaults for both kinds when adapters are left blank", async () => {
+    const root = project();
+    const answers = ["", "", "yes", "", "yes", "", "", "", "", "yes"];
+    await main(["init"], root, queueTerminal(answers));
+    const text = readFileSync(join(root, "revet-scanner.toml"), "utf8");
+    expect(Bun.TOML.parse(text)).toMatchObject({
+      secret_scanning: {
+        adapters: {
+          betterleaks: { enabled: true },
+          kingfisher: { enabled: false },
+          trufflehog: { enabled: false },
+        },
+      },
+      code_scanning: {
+        adapters: {
+          opengrep: { enabled: true },
+          semgrep: { enabled: false },
+          bearer: { enabled: false },
+          "codex-security": { enabled: false },
+        },
+      },
+    });
+  });
+
+  test("rejects unknown secret and code adapter names", async () => {
+    const root = project();
+    await expect(
+      main(["init"], root, queueTerminal(["", "", "yes", "nope"])),
+    ).rejects.toThrow(
+      "Choose adapter names from betterleaks, kingfisher, and trufflehog.",
+    );
+    await expect(
+      main(["init"], root, queueTerminal(["", "", "", "yes", "nope"])),
+    ).rejects.toThrow(
+      "Choose adapter names from opengrep, semgrep, bearer, and codex-security.",
+    );
+    expect(await Bun.file(join(root, "revet-scanner.toml")).exists()).toBe(
+      false,
+    );
+    expect(await Bun.file(join(root, "bunfig.toml")).exists()).toBe(false);
+  });
+
+  test("rejects invalid yes/no answers for kind scanning setup", async () => {
+    const root = project();
+    await expect(
+      main(["init"], root, queueTerminal(["", "", "maybe"])),
+    ).rejects.toThrow("Answer yes or no for secret scanning.");
+    await expect(
+      main(["init"], root, queueTerminal(["", "", "", "maybe"])),
+    ).rejects.toThrow("Answer yes or no for code scanning.");
+    expect(await Bun.file(join(root, "revet-scanner.toml")).exists()).toBe(
+      false,
+    );
+  });
+
+  test("dry-run and prepareInit leave kind-scanning sections untouched", async () => {
+    const root = project();
+    const file = join(root, "revet-scanner.toml");
+    const original = "[secret_scanning.adapters.kingfisher]\nenabled = true\n";
+    writeFileSync(file, original);
+    const changes = prepareInit(root);
+    const content = changes.find(
+      (edit) => edit.name === "revet-scanner.toml",
+    )?.content;
+    expect(content).toContain("[secret_scanning.adapters.kingfisher]");
+    expect(content).not.toContain("betterleaks");
+    expect(content).not.toContain("code_scanning");
+    expect(await main(["init", "--dry-run"], root)).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(original);
+  });
+
+  test("preserves an existing secret-scanning policy when configuring secrets", async () => {
+    const root = project();
+    const file = join(root, "revet-scanner.toml");
+    writeFileSync(
+      file,
+      '[secret_scanning.policy]\nmode = "all-required"\n\n[secret_scanning.adapters.betterleaks]\nenabled = true\n',
+    );
+    const answers = ["", "", "yes", "kingfisher", "", "", "", "", "yes"];
+    await main(["init"], root, queueTerminal(answers));
+    const text = readFileSync(file, "utf8");
+    expect(text).toContain("[secret_scanning.policy]");
+    expect(text).toContain('mode = "all-required"');
+    expect(Bun.TOML.parse(text)).toMatchObject({
+      secret_scanning: {
+        policy: { mode: "all-required" },
+        adapters: {
+          betterleaks: { enabled: false },
+          kingfisher: { enabled: true },
+        },
+      },
+    });
   });
 
   test("supports no color, forced color, and automatic color", () => {

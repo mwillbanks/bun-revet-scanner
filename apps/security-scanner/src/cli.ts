@@ -4,26 +4,49 @@ import {
   fchmodSync,
   linkSync,
   lstatSync,
+  mkdirSync,
+  mkdtempSync,
   openSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { type Readable, Writable } from "node:stream";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import manifest from "../package.json" with { type: "json" };
 import {
   BUILTIN_PROVIDERS,
+  CODE_SCAN_ADAPTERS,
   DEFAULT_CONFIG,
+  SECRET_SCAN_ADAPTERS,
   SECRET_SERVICE,
+  enabledCodeAdapters,
   enabledProviders,
   findProjectRoot,
   loadConfig,
   type ScannerConfig,
 } from "./config.ts";
+import {
+  formatOutput,
+  gitText,
+  loadPackages,
+  resolveChangedFiles,
+  scanCode,
+  scanDeps,
+  type CodeScanKind,
+} from "./code-scan.ts";
+import { downloadBinary } from "./binaries.ts";
+import { buildMultiRunSarif } from "./sarif.ts";
+import {
+  installHook,
+  uninstallHook,
+  type HookKind,
+  type HookMode,
+} from "./hook.ts";
 import {
   configureIntent,
   hasIntentDependency,
@@ -113,6 +136,8 @@ type Selection = {
   socketSecretKey?: string;
   telemetry?: { enabled: boolean; endpoint?: string };
   intent?: boolean;
+  secretAdapters?: readonly string[];
+  codeAdapters?: readonly string[];
 };
 
 function setScannerValues(
@@ -120,14 +145,14 @@ function setScannerValues(
   section: string,
   values: Record<string, boolean | number | string>,
 ): string {
-  const original = Bun.TOML.parse(text) as Record<
-    string,
-    Record<string, unknown>
-  >;
-  const [parent, child] = section.split(".");
-  const outer = original[parent!] ?? {};
-  const current = (child ? outer[child] : outer) as
-    Record<string, unknown> | undefined;
+  const original = Bun.TOML.parse(text) as Record<string, unknown>;
+  const parts = section.split(".");
+  let currentValue: unknown = original;
+  for (const part of parts)
+    currentValue = (currentValue as Record<string, unknown> | undefined)?.[
+      part
+    ];
+  const current = currentValue as Record<string, unknown> | undefined;
   const next = { ...current, ...values };
   if (isDeepStrictEqual(next, current)) return text;
 
@@ -141,17 +166,13 @@ function setScannerValues(
   if (duplicate) throw new Error(`Cannot locate a unique [${section}] table.`);
   let updated: string;
   if (!match) {
+    let nested: Record<string, unknown> = values;
+    for (const part of [...parts].reverse()) nested = { [part]: nested };
     updated =
       text +
       (text && !text.endsWith(newline) ? newline : "") +
       (text ? newline : "") +
-      Bun.TOML.stringify(
-        child
-          ? { [parent!]: { [child]: values } }
-          : {
-              [section]: values,
-            },
-      ).replaceAll("\n", newline);
+      Bun.TOML.stringify(nested).replaceAll("\n", newline);
   } else {
     const start = match.index + match[0].length;
     const following = text.slice(start);
@@ -181,10 +202,17 @@ function setScannerValues(
     updated = text.slice(0, start) + body + following.slice(end);
   }
 
-  const expected = {
-    ...original,
-    [parent!]: child ? { ...outer, [child]: next } : next,
-  };
+  const expected = structuredClone(original) as Record<string, unknown>;
+  let expectedCursor = expected;
+  for (const part of parts.slice(0, -1)) {
+    const childTable = expectedCursor[part];
+    expectedCursor[part] =
+      childTable && typeof childTable === "object" && !Array.isArray(childTable)
+        ? childTable
+        : {};
+    expectedCursor = expectedCursor[part] as Record<string, unknown>;
+  }
+  expectedCursor[parts.at(-1)!] = next;
   try {
     if (isDeepStrictEqual(Bun.TOML.parse(updated), expected)) return updated;
   } catch {
@@ -220,6 +248,24 @@ export function prepareInit(
         ? { secret_key: selection.socketSecretKey }
         : {}),
     });
+  }
+  if (selection.secretAdapters !== undefined) {
+    for (const name of SECRET_SCAN_ADAPTERS) {
+      updatedConfig = setScannerValues(
+        updatedConfig,
+        `secret_scanning.adapters.${name}`,
+        { enabled: selection.secretAdapters.includes(name) },
+      );
+    }
+  }
+  if (selection.codeAdapters !== undefined) {
+    for (const name of CODE_SCAN_ADAPTERS) {
+      updatedConfig = setScannerValues(
+        updatedConfig,
+        `code_scanning.adapters.${name}`,
+        { enabled: selection.codeAdapters.includes(name) },
+      );
+    }
   }
   if (selection.telemetry) {
     const { enabled, endpoint } = selection.telemetry;
@@ -325,7 +371,19 @@ export function colorize(
 const usage =
   "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
+  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
+  "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
+  "            [--fail-on-findings|--no-fail-on-findings]\n" +
+  "       bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]\n" +
   "       bun-revet-scanner --help | --version";
+
+const scanUsage =
+  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
+  "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
+  "            [--fail-on-findings|--no-fail-on-findings]";
+
+const hookUsage =
+  "Usage: bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]";
 
 type Terminal = {
   question(prompt: string, hidden?: boolean): Promise<string>;
@@ -376,7 +434,59 @@ async function chooseSetup(
     ).trim();
     if (answer) quorum = Number(answer);
   }
-  return { adapters: chosen, mode, quorum };
+
+  let secretAdapters: readonly string[] | undefined;
+  let codeAdapters: readonly string[] | undefined;
+  if (terminal) {
+    const configureKind = async (
+      configurePrompt: string,
+      adaptersPrompt: (defaults: string) => string,
+      all: readonly string[],
+      enabledNow: readonly string[],
+      invalidMessage: string,
+      yesNoMessage: string,
+    ): Promise<readonly string[] | undefined> => {
+      const answer = (await terminal.question(configurePrompt)).trim();
+      if (answer && !/^(?:y(?:es)?|n(?:o)?)$/i.test(answer))
+        throw new Error(yesNoMessage);
+      if (!/^y(?:es)?$/i.test(answer)) return undefined;
+      const kindDefaults = all.filter((name) => enabledNow.includes(name));
+      const raw = (
+        await terminal.question(adaptersPrompt(kindDefaults.join(",")))
+      ).trim();
+      const kindChosen = raw
+        ? raw.split(",").map((name) => name.trim())
+        : kindDefaults;
+      if (kindChosen.some((name) => !all.includes(name)))
+        throw new Error(invalidMessage);
+      return kindChosen;
+    };
+    secretAdapters = await configureKind(
+      "Configure secret scanning? [y/N] ",
+      (kindDefaults) =>
+        `Enabled secret-scanning adapters: betterleaks, kingfisher, trufflehog (comma-separated) [${kindDefaults}]: `,
+      SECRET_SCAN_ADAPTERS,
+      enabledCodeAdapters(current, "secrets"),
+      "Choose adapter names from betterleaks, kingfisher, and trufflehog.",
+      "Answer yes or no for secret scanning.",
+    );
+    codeAdapters = await configureKind(
+      "Configure code scanning? [y/N] ",
+      (kindDefaults) =>
+        `Enabled code-scanning adapters: opengrep, semgrep, bearer, codex-security (comma-separated) [${kindDefaults}]: `,
+      CODE_SCAN_ADAPTERS,
+      enabledCodeAdapters(current, "code"),
+      "Choose adapter names from opengrep, semgrep, bearer, and codex-security.",
+      "Answer yes or no for code scanning.",
+    );
+  }
+  return {
+    adapters: chosen,
+    mode,
+    quorum,
+    ...(secretAdapters !== undefined ? { secretAdapters } : {}),
+    ...(codeAdapters !== undefined ? { codeAdapters } : {}),
+  };
 }
 
 export function createSetupTerminal(
@@ -430,7 +540,16 @@ export async function main(
     value: string;
   }) => Promise<void> = Bun.secrets.set,
   installSkillsTool: (directory: string) => Promise<void> = installIntent,
+  downloadTool: (tool: string) => Promise<unknown> = downloadBinary,
 ): Promise<number> {
+  if (args[0] === "scan")
+    return runScan(
+      args.slice(1),
+      root ?? (await findProjectRoot()),
+      downloadTool,
+    );
+  if (args[0] === "hook")
+    return runHook(args.slice(1), root ?? (await findProjectRoot()));
   if (args[0] === "skills")
     return runIntent(
       args.slice(1),
@@ -534,6 +653,24 @@ export async function main(
       return 0;
     }
     output("Enabled adapters: " + enabledProviders(proposed).join(", "));
+    if (selection.secretAdapters !== undefined)
+      output(
+        "Secret-scanning adapters: " +
+          enabledCodeAdapters(proposed, "secrets")
+            .filter((name) =>
+              (SECRET_SCAN_ADAPTERS as readonly string[]).includes(name),
+            )
+            .join(", "),
+      );
+    if (selection.codeAdapters !== undefined)
+      output(
+        "Code-scanning adapters: " +
+          enabledCodeAdapters(proposed, "code")
+            .filter((name) =>
+              (CODE_SCAN_ADAPTERS as readonly string[]).includes(name),
+            )
+            .join(", "),
+      );
     output(
       "Policy: " +
         proposed.policy.mode +
@@ -599,6 +736,353 @@ export async function main(
     return 0;
   } finally {
     terminal?.close();
+  }
+}
+
+async function gitBytes(root: string, args: string[]): Promise<Uint8Array> {
+  const proc = Bun.spawn(["git", "-C", root, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [bytes, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).arrayBuffer(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0) throw new Error(`git failed: ${stderr.trim()}`);
+  return new Uint8Array(bytes);
+}
+
+export interface StagedSnapshot {
+  dir: string;
+  files: string[];
+  cleanup: () => void;
+}
+
+/**
+ * Materializes the Git index (staged content, not the working tree) into a
+ * temporary snapshot preserving repo-relative paths, so adapters scan exactly
+ * what would be committed. Caller must invoke cleanup().
+ */
+export async function materializeStagedSnapshot(
+  root: string,
+): Promise<StagedSnapshot> {
+  const topLevel = (
+    await gitText(root, ["rev-parse", "--show-toplevel"])
+  ).trim();
+  const files = (
+    await gitText(topLevel, [
+      "diff",
+      "--cached",
+      "--name-only",
+      "-z",
+      "--diff-filter=d",
+    ])
+  )
+    .split("\0")
+    .filter((entry) => entry.length > 0);
+  if (files.length === 0) return { dir: root, files, cleanup: () => {} };
+  const dir = mkdtempSync(join(tmpdir(), "revet-staged-"));
+  try {
+    for (const file of files) {
+      if (
+        isAbsolute(file) ||
+        file.split("/").includes("..") ||
+        file.split("\\").includes("..")
+      )
+        throw new Error(`Unsafe staged path: ${file}`);
+      const destination = join(dir, file);
+      mkdirSync(dirname(destination), { recursive: true });
+      const content = await gitBytes(topLevel, ["show", `:${file}`]);
+      writeFileSync(destination, content);
+    }
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    dir,
+    files,
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function writeTextUnderRoot(root: string, path: string, text: string): void {
+  const resolved = isAbsolute(path) ? path : resolve(root, path);
+  mkdirSync(dirname(resolved), { recursive: true });
+  writeFileSync(resolved, text);
+}
+
+async function runScan(
+  args: string[],
+  root: string,
+  downloadTool: (tool: string) => Promise<unknown> = downloadBinary,
+): Promise<number> {
+  let values: Record<string, unknown>;
+  try {
+    ({ values } = parseArgs({
+      args,
+      allowPositionals: false,
+      options: {
+        kind: { type: "string" },
+        changed: { type: "string" },
+        "changed-head": { type: "string" },
+        files: { type: "string" },
+        staged: { type: "boolean" },
+        format: { type: "string", default: "both" },
+        output: { type: "string" },
+        "download-binaries": { type: "boolean" },
+        "fail-on-findings": { type: "boolean" },
+        "no-fail-on-findings": { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+      },
+    }));
+  } catch {
+    console.error(scanUsage);
+    return 2;
+  }
+  if (values.help) {
+    console.log(scanUsage);
+    return 0;
+  }
+  const kindArg = values.kind as string | undefined;
+  if (!kindArg || !["secrets", "code", "deps"].includes(kindArg)) {
+    console.error(scanUsage);
+    return 2;
+  }
+  const kind = kindArg as CodeScanKind | "deps";
+  if (
+    !["sarif", "json", "both"].includes(
+      (values.format as string | undefined) ?? "both",
+    )
+  ) {
+    console.error(scanUsage);
+    return 2;
+  }
+  const changed = values.changed as string | undefined;
+  const changedHead = values["changed-head"] as string | undefined;
+  if (changedHead !== undefined && changed === undefined) {
+    console.error("--changed-head requires --changed");
+    return 2;
+  }
+  const filesArg = values.files as string | undefined;
+  const staged = values.staged === true;
+  if (
+    (changed !== undefined && filesArg !== undefined) ||
+    (staged && (changed !== undefined || filesArg !== undefined))
+  ) {
+    console.error("--changed, --files, and --staged are mutually exclusive");
+    return 2;
+  }
+  if (staged && kind === "deps") {
+    console.error("--staged does not apply to the deps kind");
+    return 2;
+  }
+  const format = ((values.format as string | undefined) ?? "both") as
+    "sarif" | "json" | "both";
+  const config = await loadConfig(root);
+
+  if (values["download-binaries"]) {
+    const tools =
+      kind === "secrets"
+        ? ["betterleaks"]
+        : kind === "code"
+          ? ["opengrep"]
+          : [];
+    for (const tool of tools) {
+      try {
+        await downloadTool(tool);
+      } catch (error) {
+        console.error(
+          `Failed to download ${tool}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return 1;
+      }
+    }
+  }
+
+  let files: string[] | undefined;
+  let scanRoot = root;
+  let stagedCleanup: (() => void) | undefined;
+  if (filesArg !== undefined) {
+    files = filesArg
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } else if (changed !== undefined) {
+    try {
+      files = await resolveChangedFiles(
+        root,
+        changed,
+        undefined,
+        changedHead ?? "HEAD",
+      );
+    } catch (error) {
+      console.error(
+        `Failed to resolve changed files: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+  } else if (staged) {
+    try {
+      const snapshot = await materializeStagedSnapshot(root);
+      files = snapshot.files;
+      scanRoot = snapshot.dir;
+      stagedCleanup = snapshot.cleanup;
+    } catch (error) {
+      console.error(
+        `Failed to materialize staged files: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+  }
+
+  const isAgent = Bun.env.AI_AGENT === "1";
+  const isCI = Bun.env.CI === "true" || Bun.env.CI === "1";
+  const interactive = !isCI && !isAgent && process.stdout.isTTY === true;
+
+  let result;
+  try {
+    if (kind === "deps") {
+      if (files !== undefined) {
+        console.error(
+          "--files/--changed/--staged do not apply to the deps kind",
+        );
+        return 2;
+      }
+      const packages = await loadPackages(root);
+      result = await scanDeps({ packages }, config);
+    } else if (files !== undefined && files.length === 0) {
+      // Empty --changed/--files/--staged result is a clean no-op: adapters
+      // must never receive an empty target list (they would fall back to a
+      // whole-repo scan or scan nothing while claiming coverage).
+      result = {
+        findings: [],
+        sarif: buildMultiRunSarif([]),
+        complete: true,
+        failOnFindings: false,
+      };
+    } else {
+      result = await scanCode(
+        kind as CodeScanKind,
+        {
+          repoRoot: scanRoot,
+          ...(files ? { files } : {}),
+          signal: new AbortController().signal,
+        },
+        config,
+      );
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  } finally {
+    stagedCleanup?.();
+  }
+
+  const out = formatOutput(
+    result,
+    {
+      kind: kind as CodeScanKind,
+      isAgent,
+      isCI,
+      interactive,
+      ...(values.output ? { output: values.output as string } : {}),
+    },
+    format,
+  );
+  if (format === "json") {
+    const outputPath = values.output as string | undefined;
+    if (outputPath !== undefined) {
+      writeTextUnderRoot(root, outputPath, out.json + "\n");
+    } else {
+      console.log(out.json);
+    }
+  } else {
+    const sarifText = JSON.stringify(result.sarif, null, 2);
+    if (format === "both") {
+      // Emit the normalized JSON document in addition to SARIF. Stdout
+      // purity: when SARIF owns stdout the JSON document goes to stderr;
+      // when SARIF is written to a file the JSON document owns stdout and
+      // the human summary goes to stderr.
+      if (out.sarifOutput === "stdout") {
+        console.log(sarifText);
+        console.error(out.json);
+      } else {
+        writeTextUnderRoot(root, out.sarifOutput, sarifText);
+        console.log(out.json);
+        console.error(out.text);
+      }
+    } else if (out.sarifOutput === "stdout") {
+      // Stdout carries only SARIF JSON; the human summary goes to stderr.
+      console.log(sarifText);
+      console.error(out.text);
+    } else {
+      writeTextUnderRoot(root, out.sarifOutput, sarifText);
+      console.log(out.text);
+    }
+  }
+
+  const failOnFindings = values["no-fail-on-findings"]
+    ? false
+    : values["fail-on-findings"] !== undefined
+      ? Boolean(values["fail-on-findings"])
+      : true;
+  if (!result.complete) return 1;
+  if (failOnFindings && result.failOnFindings) return 1;
+  return 0;
+}
+
+async function runHook(args: string[], root: string): Promise<number> {
+  let values: Record<string, unknown>;
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        kind: { type: "string" },
+        mode: { type: "string", default: "pre-commit" },
+        help: { type: "boolean", short: "h" },
+      },
+    }));
+  } catch {
+    console.error(hookUsage);
+    return 2;
+  }
+  const [sub] = positionals;
+  if (values.help || sub === "help") {
+    console.log(hookUsage);
+    return 0;
+  }
+  if (!sub || !["install", "uninstall"].includes(sub)) {
+    console.error(hookUsage);
+    return 2;
+  }
+  const kindArg = values.kind as string | undefined;
+  if (!kindArg || !["secrets", "code"].includes(kindArg)) {
+    console.error(hookUsage);
+    return 2;
+  }
+  const modeArg = (values.mode as string | undefined) ?? "pre-commit";
+  if (!["pre-commit", "pre-push"].includes(modeArg)) {
+    console.error(hookUsage);
+    return 2;
+  }
+  const mode = modeArg as HookMode;
+  const kind = kindArg as HookKind;
+  try {
+    if (sub === "install") {
+      const path = installHook(root, kind, mode);
+      console.log(`Installed ${mode} hook: ${path}`);
+    } else {
+      uninstallHook(root, kind, mode);
+      console.log(`Removed ${mode} hook.`);
+    }
+    return 0;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
   }
 }
 
