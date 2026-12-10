@@ -1,4 +1,5 @@
 import { $ } from "bun";
+import { resolve, sep } from "node:path";
 
 type Coverage = Map<string, boolean>;
 
@@ -8,18 +9,27 @@ async function readCoverage(
   trackedFiles: ReadonlySet<string>,
 ): Promise<Coverage> {
   const lines = new Map<string, boolean>();
+  const repoRoot = process.cwd();
   let source: string | undefined;
+  let ignored = false;
   let records = 0;
   for (const row of (await Bun.file(filename).text()).split(/\r?\n/)) {
     if (row.startsWith("SF:")) {
       source = row.slice(3);
+      // Fixture modules written to the temp directory (custom adapters,
+      // plugins) are imported by tests and appear in coverage, but they
+      // are not repository sources — skip their records entirely.
+      const absolute = resolve(repoRoot, source);
+      ignored = absolute !== repoRoot && !absolute.startsWith(repoRoot + sep);
       if (
-        !roots.some((root) => source?.startsWith(root)) ||
-        !trackedFiles.has(source)
+        !ignored &&
+        (!roots.some((root) => source?.startsWith(root)) ||
+          !trackedFiles.has(source))
       ) {
         throw new Error(`${filename}: unexpected source path ${source}`);
       }
     } else if (row.startsWith("DA:")) {
+      if (ignored) continue;
       const match = /^DA:([1-9]\d*),(\d+)(?:,.*)?$/.exec(row);
       if (!source || !match)
         throw new Error(`${filename}: invalid line record`);
@@ -28,7 +38,8 @@ async function readCoverage(
     } else if (row === "end_of_record") {
       if (!source) throw new Error(`${filename}: unexpected end of record`);
       source = undefined;
-      records++;
+      if (!ignored) records++;
+      ignored = false;
     }
   }
   if (source || records === 0 || lines.size === 0) {
