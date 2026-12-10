@@ -1,0 +1,14 @@
+.github/workflows/release-curate.yml
+  h_0d88d2d82561a7 41-47,52-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "55e47ed016eb241a36028ced4b27273e6b214bfb699a6c8f9b3e81c400e9152b",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
