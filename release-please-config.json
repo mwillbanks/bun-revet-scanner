@@ -2,6 +2,9 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "include-component-in-tag": true,
   "include-v-in-tag": true,
+  "pull-request-title-pattern": "chore: release bun-revet-scanner ${version}",
+  "pull-request-header": "## Bun Revet Scanner release candidate",
+  "pull-request-footer": "Release Please leaves this candidate branch in place while the PR is open. Before merging, curate `CHANGELOG.md`: move the `[Unreleased]` entries under the proposed version heading and date, mirror them in the docs release notes (`apps/docs/content/releases.md`), then run `bun scripts/release-notes.ts check`. Merge `main` into this candidate when it needs newer changes.",
   "packages": {
     "apps/security-scanner": {
       "release-type": "node",

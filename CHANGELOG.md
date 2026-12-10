@@ -1,10 +1,38 @@
 # Changelog
 
-## 0.1.0
+Notable changes to the Bun Revet Scanner are documented here. Each published version has
+[release notes](https://mwillbanks.github.io/bun-revet-scanner/releases/) with more detail
+than the entries below.
+
+## [Unreleased]
+
+### Features
+
+- Add code and secret scanning with SARIF 2.1.0 output: betterleaks and opengrep adapters
+  by default (with selectable alternatives), per-kind `[secret_scanning]` and
+  `[code_scanning]` config, new `scan` and `hook install|uninstall` subcommands, a `deps`
+  kind for `scan`, and a reusable GitHub Action (#7).
+
+### Fixes
+
+- Fix release qualification to run under read-only permissions and gate publish and
+  finalize on successful manual qualification (`659e4a9`, `5aaca97`).
+
+### Internal
+
+- Strengthen scanner coverage checks and report LCOV and JUnit results to Codecov through
+  a separate OIDC job (#1).
+- Upload Codecov reports only from pushes to `main` (#4).
+- Configure Codecov project reporting for `main`, including the scanner component (#5).
+- Complete the Codecov `main` reporting baseline with a bundled test preload and report
+  verification script (#6).
+
+## [0.1.0] - 2026-12-08
 
 - Publish as `@mwillbanks/bun-revet-scanner` and ship versioned Agent Skills.
 - Add native documentation with light and dark themes.
-
 - Scan public npm dependencies during Bun installs with Socket, OSV, and npm advisories.
 - Configure provider coverage, fallback, caching, and optional telemetry.
 - Configure the installer hook with the interactive setup command.
+
+[GitHub release](https://github.com/mwillbanks/bun-revet-scanner/releases/tag/bun-revet-scanner-v0.1.0)
