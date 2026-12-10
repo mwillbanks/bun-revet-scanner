@@ -1,0 +1,89 @@
+.github/secret_scanning.yml
+  s_92577ae741f711::t_f31bb5106b3bf8 7
+action.yml
+  s_92577ae741f711::t_ab80e72d1935d7 24-27,40-44,47-48,50-55,57-75,77,80
+apps/docs/content/configuration.md
+  s_92577ae741f711::t_bb9081ceae97b2 75,104,110,119,123
+apps/docs/content/setup.md
+  s_92577ae741f711::t_fc9a6c6427af6e 54,65
+apps/docs/tests/docs.test.ts
+  s_92577ae741f711::t_e5b29909264d68 102-142
+apps/security-scanner/README.md
+  s_92577ae741f711::t_ecbf95832339ff 40,50,62,66,103,107
+apps/security-scanner/skills/configure-revet/SKILL.md
+  s_92577ae741f711::t_62c69a3b5f5731 18
+apps/security-scanner/skills/configure-revet/references/configuration.md
+  s_92577ae741f711::t_3e6023b94afc43 13,15
+apps/security-scanner/src/binaries.ts
+  s_92577ae741f711::t_a03785a500b736 2-3,15-17,23-48,64,72,80,88,96,104,151-253,290-291,302-305,312,314,317-321,323-354,372-376,390-395,405-410,415-437,443,453,457-467
+apps/security-scanner/src/cli.ts
+  s_92577ae741f711::t_654ab9f4769c60 8,15-16,37,345,352,638-762,773,806-815,820,846-847,862-873,884-886,892-901,906,916-917,931-943,946,948,950-951
+apps/security-scanner/src/code-adapter.ts
+  s_92577ae741f711::t_cb0ed1706cd1b6 31
+apps/security-scanner/src/code-adapters/index.ts
+  s_92577ae741f711::t_992063dd15d372 5-10,13-20,23-25,27-29,37-43,45-46
+apps/security-scanner/src/code-adapters/opengrep.ts
+  s_92577ae741f711::t_7e5ab37ffac0a1 35,39,49-50
+apps/security-scanner/src/code-adapters/shared.ts
+  s_92577ae741f711::t_1aa4a639c62efb 51-56,97-100
+apps/security-scanner/src/code-scan.ts
+  s_92577ae741f711::t_4a13cd9753746b 114-125,139-147,156-159,161-178,180,187-190,193,203-204,282-287,322-381,383-384,396,409-414
+apps/security-scanner/src/config.ts
+  s_92577ae741f711::t_0a96065acdd5c9 339,341-345,349,462-490,494-495,520-521,549-559,682-691
+apps/security-scanner/src/hook.ts
+  s_92577ae741f711::t_cc5eb8aa7be129 1,10,21-38,40-42,50,57-68,70,72-75,80-96,100-101,105-108,115-116,124,132-134,141-142,146,149-150
+apps/security-scanner/src/sarif.ts
+  s_92577ae741f711::t_3446ecce42463d 43-54,69,93
+apps/security-scanner/tests/binaries.integration.test.ts
+  s_92577ae741f711::t_13a3042199b3ea 41-48,80-85
+apps/security-scanner/tests/binaries.test.ts
+  s_782dfba9e7e2ac::t_07659446bd8215 6-13,31-51,97-126,182,199,226-244,249-250,258-354,357,391-534
+apps/security-scanner/tests/cli-scan.test.ts
+  s_92577ae741f711::t_b9f4bf8f7a9447 2-10,13-17,26-64,109,111,113,117-241,279-288,291,327-328
+apps/security-scanner/tests/code-adapter.test.ts
+  s_92577ae741f711::t_b77f3381790682 1-4,6,31-120
+apps/security-scanner/tests/code-adapters.test.ts
+  s_92577ae741f711::t_14e304fc359755 176-201,245-295
+apps/security-scanner/tests/code-scan-extra.test.ts
+  s_782dfba9e7e2ac::t_1d6685f353e1f8 300-306,321-328
+apps/security-scanner/tests/code-scan.integration.test.ts
+  s_92577ae741f711::t_594dead87078a2 35-39,41-60,62-78
+apps/security-scanner/tests/code-scan.test.ts
+  s_92577ae741f711::t_185a1691116038 213-254,330-519,580,582,591-595,599-617
+apps/security-scanner/tests/config.test.ts
+  s_92577ae741f711::t_0eeed21640f5ca 235-387
+apps/security-scanner/tests/deps-scan.test.ts
+  s_92577ae741f711::t_12891d76f5148c 27-29,32-41,51-65,114-119
+apps/security-scanner/tests/hook.test.ts
+  s_92577ae741f711::t_5ac0deacf41515 2,10,18-22,26-32,47-48,50,52-56,59,61,63-76,89,102-110,123-139,158-163
+apps/security-scanner/tests/sarif.test.ts
+  s_92577ae741f711::t_cab57ab026ca0e 87-103
+docs/superpowers/plans/2026-12-09-code-and-secret-scanning.md
+  s_92577ae741f711::t_ae33e84242c31a 101-104,128,133,135-136,149,242,251-255,292-293,296-297,318-323,330,342-348
+docs/superpowers/specs/2026-12-09-code-and-secret-scanning-design.md
+  s_92577ae741f711::t_eaacb32ee8b5fa 119-120,144,150,176-177,179-181,184,218-237,240-242,250-252,259-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2f83684a834c6819fd57746dc320784673649831f09987d2fb950e0f55473242",
+  "prompts": {},
+  "sessions": {
+    "s_782dfba9e7e2ac": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26166-ff21-71f1-b0e0-2730e125db6c",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_92577ae741f711": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26187-6c75-7ba1-a6a5-287385f78269",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
