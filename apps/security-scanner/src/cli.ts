@@ -958,7 +958,12 @@ async function runScan(
       // whole-repo scan or scan nothing while claiming coverage).
       result = {
         findings: [],
-        sarif: buildMultiRunSarif([]),
+        sarif: buildMultiRunSarif([
+          {
+            tool: { name: manifest.name, version: manifest.version },
+            findings: [],
+          },
+        ]),
         complete: true,
         failOnFindings: false,
       };

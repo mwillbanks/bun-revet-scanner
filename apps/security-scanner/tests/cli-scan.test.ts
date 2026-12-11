@@ -111,6 +111,27 @@ describe("scan subcommand", () => {
       );
       expect(code).toBe(0);
     }
+    const output = join(root, "out.sarif");
+    const code = await main(
+      [
+        "scan",
+        "--kind",
+        "secrets",
+        "--files",
+        "",
+        "--format",
+        "sarif",
+        "--output",
+        output,
+      ],
+      root,
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(readFileSync(output, "utf8")) as {
+      runs?: Array<{ results?: unknown }>;
+    };
+    expect(parsed.runs).toHaveLength(1);
+    expect(parsed.runs?.[0]?.results).toEqual([]);
   });
 
   test("--staged and --files together are a usage error", async () => {
