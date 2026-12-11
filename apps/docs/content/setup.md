@@ -116,3 +116,9 @@ Use Bun's `trustedDependencies` for permitted lifecycle scripts. These installer
 Use `--color=auto`, `--color=always`, or `--color=never`. Automatic color honors terminal detection and `NO_COLOR`. Use `--help` and `--version` for command details.
 
 See [policy and CI](policy.md) before enabling the hook in automated installations.
+
+### Trusted custom adapters
+
+The GitHub Action rejects enabled custom adapters by default, before it imports adapter modules.
+Set `allow-custom-adapters: "true"` only when you trust the repository configuration and its adapter modules.
+The CLI provides `--no-custom-adapters` for the same restriction in other CI workflows.

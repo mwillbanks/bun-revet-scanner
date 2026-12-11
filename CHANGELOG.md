@@ -8,12 +8,12 @@ than the entries below.
 
 ### Bug fixes
 
-- Fix the GitHub Action's changed-files mode (`base` input) from the default
-  shallow checkout: the action now checks out full history when `base` is set
-  (depth 1 otherwise) and unshallows the base branch in the scan step if the
-  checkout still arrives shallow. Previously the fetched base tip and `HEAD`
-  had disconnected grafted histories, so merge-base resolution failed with
-  `no merge base` and every `base`-mode scan errored.
+- Fix changed-file scans from shallow GitHub Action checkouts. Fetch full history when `base` is set.
+  Recover shallow histories before merge-base resolution. Preserve the depth-one checkout for full scans.
+  Pin nested actions to immutable commits and disable persisted checkout credentials.
+  Use the trusted scanner configuration to prevent repository Bun preloads from executing.
+  Reject executable custom adapters by default. Trusted workflows can explicitly enable them with `allow-custom-adapters`.
+  Add Git-backed regression tests for branch names, full branch references, and commit references.
 
 ## [0.4.1] - 2026-12-11
 

@@ -242,11 +242,10 @@ describe("scan documentation", () => {
     // Changed-files mode checks out full history; full scans stay depth 1.
     expect(action).toContain("fetch-depth: ${{ inputs.base == '' && 1 || 0 }}");
     // Full refs are normalized before fetching (refs/heads/main -> main),
-    // FETCH_HEAD/origin/<branch> are accepted after the fetch, and the
+    // Remote-tracking branches resolve before a fetch, and the
     // download flag is skipped for alternative/custom-only configs.
     expect(action).toContain('base_branch="${INPUT_BASE#refs/heads/}"');
     expect(action).not.toContain("+refs/heads/$INPUT_BASE");
-    expect(action).toContain("FETCH_HEAD");
     expect(action).toContain('"origin/$base_branch^{commit}"');
     expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
     // Marketplace description (<125 chars) and per-input defaults.

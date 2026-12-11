@@ -382,7 +382,7 @@ const usage =
 const scanUsage =
   "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
-  "            [--fail-on-findings|--no-fail-on-findings] [--annotate]";
+  "            [--fail-on-findings|--no-fail-on-findings] [--annotate] [--no-custom-adapters]";
 
 const hookUsage =
   "Usage: bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]";
@@ -840,6 +840,7 @@ async function runScan(
         "download-binaries": { type: "boolean" },
         "fail-on-findings": { type: "boolean" },
         "no-fail-on-findings": { type: "boolean" },
+        "no-custom-adapters": { type: "boolean" },
         annotate: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
@@ -888,6 +889,17 @@ async function runScan(
   const format = ((values.format as string | undefined) ?? "both") as
     "sarif" | "json" | "both";
   const config = await loadConfig(root);
+  if (
+    values["no-custom-adapters"] &&
+    [
+      ...config.adapters.custom,
+      ...config.secret_scanning.adapters.custom,
+      ...config.code_scanning.adapters.custom,
+    ].some((adapter) => adapter.enabled)
+  ) {
+    console.error("Custom adapters are disabled for this scan");
+    return 1;
+  }
 
   if (values["download-binaries"]) {
     const tools =

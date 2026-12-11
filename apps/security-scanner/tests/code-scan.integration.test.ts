@@ -67,13 +67,29 @@ describe("code scanning integration", () => {
         join(root, "app.ts"),
         `export function divide(a: number, b: number) { return a / b; }\n`,
       );
+      const config = join(root, "rules.yml");
+      writeFileSync(
+        config,
+        `rules:
+  - id: fixture-division
+    pattern: $A / $B
+    message: Fixture division
+    severity: WARNING
+    languages: [typescript]
+`,
+      );
       const result = await opengrep.scan(
         { repoRoot: root, signal: new AbortController().signal },
-        { options: {} },
+        { options: { config } },
         new AbortController().signal,
       );
-      expect(result.sarif).toBeDefined();
+      expect(result.complete).toBe(true);
       expect(result.sarif).toHaveProperty("version", "2.1.0");
+      expect(
+        result.findings.some((finding) =>
+          finding.ruleId.endsWith("fixture-division"),
+        ),
+      ).toBe(true);
     },
   );
 
