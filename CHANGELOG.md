@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
 ### Bug fixes
 
 - Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log.
