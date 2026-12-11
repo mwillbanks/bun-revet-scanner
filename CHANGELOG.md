@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
 ### Improvements
 
 - Improve project discovery with docs search and social metadata, an updated npm listing, and a shared README and social preview image.

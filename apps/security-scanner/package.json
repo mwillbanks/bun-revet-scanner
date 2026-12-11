@@ -1,6 +1,6 @@
 {
   "name": "@mwillbanks/bun-revet-scanner",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Bun-native security scanner for install-time npm dependency checks, secret detection, and static code analysis. Run scans locally or in CI and export SARIF.",
   "type": "module",
   "license": "MIT",
