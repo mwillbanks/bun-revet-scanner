@@ -258,10 +258,14 @@ describe("scan documentation", () => {
     expect(parsed.inputs["fail-on-findings"].default).toBe("true");
     expect(parsed.inputs["download-binaries"].default).toBe("true");
     expect(parsed.inputs["allow-custom-adapters"].default).toBe("false");
+    expect(parsed.inputs["use-installed-scanner"].default).toBe("false");
     // Scan step: annotate passthrough and exit-code capture, scoped to its script.
     expect(scanStep.env.INPUT_ANNOTATE).toContain("inputs.annotate");
     expect(scanStep.env.INPUT_ALLOW_CUSTOM_ADAPTERS).toContain(
       "inputs.allow-custom-adapters",
+    );
+    expect(scanStep.env.INPUT_USE_INSTALLED_SCANNER).toContain(
+      "inputs.use-installed-scanner",
     );
     expect(scanScript).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
     expect(scanScript).toContain("args+=(--annotate)");
@@ -269,6 +273,14 @@ describe("scan documentation", () => {
     expect(scanScript).toContain(
       'echo "exit-code=$status" >> "$GITHUB_OUTPUT"',
     );
+    // Installed mode reuses the caller checkout, so the action must not run
+    // its own checkout or dependency install over that workspace.
+    const checkoutStep = steps.find((step) => step.name === "Checkout")!;
+    const installStep = steps.find(
+      (step) => step.name === "Install action dependencies",
+    )!;
+    expect(checkoutStep.if).toContain("inputs.use-installed-scanner != 'true'");
+    expect(installStep.if).toContain("inputs.use-installed-scanner != 'true'");
     // Stale SARIF is removed before the CLI runs (two-invocation guard).
     const rmIndex = scanScript.indexOf(
       'rm -f "$GITHUB_WORKSPACE/revet-results.sarif"',

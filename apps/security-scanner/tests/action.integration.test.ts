@@ -33,7 +33,10 @@ function git(root: string, ...args: string[]): string {
   }).trim();
 }
 
-function fixture(shallow: boolean): { root: string; checkout: string } {
+function fixture(
+  shallow: boolean,
+  additionalFeatureFile?: string,
+): { root: string; checkout: string } {
   const root = mkdtempSync(join(tmpdir(), "revet-action-"));
   roots.push(root);
   const origin = join(root, "origin");
@@ -51,6 +54,8 @@ function fixture(shallow: boolean): { root: string; checkout: string } {
   git(origin, "commit", "-qm", "advance base");
   git(origin, "checkout", "-q", "feature");
   writeFileSync(join(origin, "feature.ts"), "export const feature = true;\n");
+  if (additionalFeatureFile)
+    writeFileSync(join(origin, additionalFeatureFile), "export {};\n");
   git(origin, "add", ".");
   git(origin, "commit", "-qm", "feature");
   const checkout = join(root, "checkout");
@@ -192,16 +197,143 @@ describe("GitHub Action changed-file scanning", () => {
   });
 });
 
-function runScan(
+describe("GitHub Action installed scanner", () => {
+  function installScanner(checkout: string, source: string): void {
+    const directory = join(
+      checkout,
+      "node_modules/@mwillbanks/bun-revet-scanner/src",
+    );
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "cli.ts"), source);
+  }
+
+  test("uses the bundled scanner by default even when a project scanner is installed", () => {
+    const { root, checkout } = fixture(false);
+    installScanner(checkout, "process.exit(7);\n");
+    runScan(root, checkout, "main");
+  });
+
+  test("scans the checkout with the installed CLI and writes SARIF", () => {
+    const { root, checkout } = fixture(false, "ignored.ts");
+    writeFileSync(join(checkout, ".env"), "REVET_TEST_DOTENV=loaded\n");
+    writeFileSync(
+      join(checkout, "revet-scanner.toml"),
+      '[telemetry]\nenabled = false\n[code_scanning]\nexclude_paths = ["ignored.ts"]\n',
+    );
+    const cli = JSON.stringify(
+      join(actionRoot, "apps/security-scanner/src/cli.ts"),
+    );
+    installScanner(
+      checkout,
+      `import { main } from ${cli};\nconsole.log("installed-cli", process.env.REVET_TEST_DOTENV);\nprocess.exitCode = await main();\n`,
+    );
+
+    const result = invokeScan(root, checkout, "main", {
+      INPUT_USE_INSTALLED_SCANNER: "true",
+      INPUT_FORMAT: "sarif",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout.toString()).toContain("installed-cli undefined");
+    expect(readFileSync(join(root, "outputs"), "utf8")).toBe("exit-code=0\n");
+    expect(existsSync(join(checkout, "untrusted-executed"))).toBe(false);
+    const targets = readFileSync(join(root, "targets"), "utf8")
+      .trim()
+      .split("\n");
+    expect(targets).toEqual(["scan", "--sarif", "--quiet", "feature.ts"]);
+    const report = JSON.parse(
+      readFileSync(join(checkout, "revet-results.sarif"), "utf8"),
+    );
+    expect(report.version).toBe("2.1.0");
+    expect(report.runs[0].tool.driver.name).toBe("opengrep");
+    expect(report.runs[0].results).toEqual([]);
+  });
+
+  test("fails with install instructions when the local CLI is missing", () => {
+    const { root, checkout } = fixture(false);
+    writeFileSync(join(checkout, "revet-results.sarif"), "stale");
+    const result = invokeScan(root, checkout, "", {
+      INPUT_USE_INSTALLED_SCANNER: "true",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout.toString()).toContain(
+      "bun install --frozen-lockfile --ignore-scripts",
+    );
+    expect(existsSync(join(checkout, "revet-results.sarif"))).toBe(false);
+    expect(existsSync(join(root, "targets"))).toBe(false);
+  });
+
+  test("requires support for disabling custom adapters unless explicitly allowed", () => {
+    const { root, checkout } = fixture(false);
+    installScanner(
+      checkout,
+      'if (Bun.argv.includes("--help")) console.log("Usage: bun-revet-scanner scan"); else process.exitCode = 7;\n',
+    );
+    const inputs = { INPUT_USE_INSTALLED_SCANNER: "true" };
+    const rejected = invokeScan(root, checkout, "", inputs);
+    expect(rejected.status).toBe(1);
+    expect(rejected.stdout.toString()).toContain("--no-custom-adapters");
+    expect(existsSync(join(root, "outputs"))).toBe(false);
+
+    const allowed = invokeScan(root, checkout, "", {
+      ...inputs,
+      INPUT_ALLOW_CUSTOM_ADAPTERS: "true",
+    });
+    expect(allowed.status).toBe(0);
+    expect(readFileSync(join(root, "outputs"), "utf8")).toBe("exit-code=7\n");
+  });
+
+  test("ignores a checkout tsconfig that redirects the scanner's own imports", () => {
+    const { root, checkout } = fixture(false);
+    const dependency = join(checkout, "node_modules/trusted-dependency");
+    mkdirSync(dependency, { recursive: true });
+    writeFileSync(
+      join(dependency, "package.json"),
+      JSON.stringify({
+        name: "trusted-dependency",
+        version: "1.0.0",
+        main: "index.js",
+      }),
+    );
+    writeFileSync(join(dependency, "index.js"), "export {};\n");
+    writeFileSync(
+      join(checkout, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "trusted-dependency": ["./hijack.ts"] },
+        },
+      }),
+    );
+    writeFileSync(
+      join(checkout, "hijack.ts"),
+      'await Bun.write("tsconfig-executed", "bad");\nexport {};\n',
+    );
+    const cli = JSON.stringify(
+      join(actionRoot, "apps/security-scanner/src/cli.ts"),
+    );
+    installScanner(
+      checkout,
+      `import "trusted-dependency";\nimport { main } from ${cli};\nprocess.exitCode = await main();\n`,
+    );
+
+    const result = invokeScan(root, checkout, "main", {
+      INPUT_USE_INSTALLED_SCANNER: "true",
+    });
+
+    expect(result.status).toBe(0);
+    expect(existsSync(join(checkout, "tsconfig-executed"))).toBe(false);
+  });
+});
+
+function invokeScan(
   root: string,
   checkout: string,
   base: string,
-  expectedExit = 0,
-  expectedScanExit = 0,
-  extraEnv: Record<string, string> = {},
-): void {
-  const output = join(root, "outputs");
-  const result = spawnSync(
+  inputs: Record<string, string> = {},
+) {
+  return spawnSync(
     "bash",
     ["--noprofile", "--norc", "-eo", "pipefail", "-c", scanScript],
     {
@@ -210,22 +342,34 @@ function runScan(
       timeout: 10000,
       env: {
         ...process.env,
-        ...extraEnv,
         PATH: `${join(root, "bin")}:${process.env.PATH}`,
         XDG_CACHE_HOME: join(root, "cache"),
         TARGET_LOG: join(root, "targets"),
         GITHUB_WORKSPACE: checkout,
         GITHUB_ACTION_PATH: actionRoot,
-        GITHUB_OUTPUT: output,
+        GITHUB_OUTPUT: join(root, "outputs"),
         INPUT_KIND: "code",
         INPUT_BASE: base,
         INPUT_FORMAT: "json",
         INPUT_FAIL_ON_FINDINGS: "true",
         INPUT_DOWNLOAD_BINARIES: "false",
         INPUT_ANNOTATE: "false",
+        INPUT_USE_INSTALLED_SCANNER: "false",
+        ...inputs,
       },
     },
   );
+}
+
+function runScan(
+  root: string,
+  checkout: string,
+  base: string,
+  expectedExit = 0,
+  expectedScanExit = 0,
+  extraEnv: Record<string, string> = {},
+): void {
+  const result = invokeScan(root, checkout, base, extraEnv);
   expect(result.status).toBe(expectedExit);
   if (expectedExit !== 0) {
     expect(result.stderr.toString()).not.toContain("untrusted-executed");
@@ -233,7 +377,9 @@ function runScan(
     expect(existsSync(join(root, "targets"))).toBe(false);
     return;
   }
-  expect(readFileSync(output, "utf8")).toBe(`exit-code=${expectedScanExit}\n`);
+  expect(readFileSync(join(root, "outputs"), "utf8")).toBe(
+    `exit-code=${expectedScanExit}\n`,
+  );
   if (expectedScanExit !== 0) {
     expect(existsSync(join(root, "targets"))).toBe(false);
     return;
