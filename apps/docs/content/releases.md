@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
 ### Features
 
 - Add config-file ignores for all scan kinds in `revet-scanner.toml`: `[[dependency_ignores]]`
