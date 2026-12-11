@@ -210,9 +210,7 @@ describe("scan documentation", () => {
     expect(action).toContain('"$INPUT_KIND"');
     const scanScript = action
       .slice(action.indexOf("run: |"))
-      .split("\n")
-      .slice(1)
-      .join("\n");
+      .split("\n      shell: bash")[0]!;
     expect(scanScript).not.toContain("${{");
     // The action bundle is installed with scripts disabled, its own CLI is
     // invoked by path, binaries download by default, and base is fetched.
@@ -240,6 +238,42 @@ describe("scan documentation", () => {
     expect(action).toContain("FETCH_HEAD");
     expect(action).toContain('"origin/$base_branch^{commit}"');
     expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
+    // Marketplace description (<125 chars), SARIF upload and annotations.
+    expect(action).toContain(
+      'description: "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning."',
+    );
+    expect(action).toContain("upload-sarif:");
+    expect(action).toContain("annotate:");
+    expect(action.match(/default: "true"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(action).toContain("INPUT_ANNOTATE:");
+    expect(action).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
+    expect(action).toContain("args+=(--annotate)");
+    expect(action).toContain("id: scan");
+    expect(action).toContain("status=$?");
+    expect(action).toContain('echo "exit-code=$status" >> "$GITHUB_OUTPUT"');
+    // Stale SARIF is removed before the CLI runs (two-invocation guard).
+    const rmIndex = action.indexOf(
+      'rm -f "$GITHUB_WORKSPACE/revet-results.sarif"',
+    );
+    expect(rmIndex).toBeGreaterThan(-1);
+    expect(rmIndex).toBeLessThan(
+      action.indexOf('"$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts"'),
+    );
+    // Upload step: warn-and-continue, guarded, per-kind category.
+    expect(action).toContain("id: upload");
+    expect(action).toContain("uses: github/codeql-action/upload-sarif@v3");
+    expect(action).toContain("continue-on-error: true");
+    expect(action).toContain("sarif_file: revet-results.sarif");
+    expect(action).toContain("category: bun-revet-scanner-${{ inputs.kind }}");
+    expect(action).toContain("inputs.upload-sarif == 'true'");
+    expect(action).toContain("inputs.format != 'json'");
+    expect(action).toContain("hashFiles('revet-results.sarif') != ''");
+    expect(action).toContain("steps.upload.outcome == 'failure'");
+    expect(action).toContain("security-events: write");
+    // Deferred fail: fatal findings fail the job even if upload ran/failed.
+    expect(action).toContain("always()");
+    expect(action).toContain("steps.scan.outputs.exit-code != ''");
+    expect(action).toContain("steps.scan.outputs.exit-code != '0'");
   });
 
   test("action output claims are qualified by format", () => {

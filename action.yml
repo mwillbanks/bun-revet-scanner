@@ -1,5 +1,5 @@
 name: "Bun Revet Scanner"
-description: "Run the Bun Revet Scanner against a repo and write the selected output (SARIF by default; a JSON document with format json) for code, secret, or dependency scanning."
+description: "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning."
 branding:
   icon: "shield"
   color: "green"
@@ -25,6 +25,14 @@ inputs:
     description: "Download the pinned scanner binaries (betterleaks/opengrep) before scanning (true/false)"
     required: false
     default: "true"
+  upload-sarif:
+    description: "Upload SARIF results to GitHub code scanning (true/false)"
+    required: false
+    default: "true"
+  annotate:
+    description: "Emit GitHub workflow annotations (true/false)"
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -47,14 +55,17 @@ runs:
     # Inputs are passed through the step env block only; the script below
     # references quoted shell variables and never interpolates expressions.
     - name: Run scan
+      id: scan
       env:
         INPUT_KIND: ${{ inputs.kind }}
         INPUT_BASE: ${{ inputs.base }}
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         INPUT_DOWNLOAD_BINARIES: ${{ inputs.download-binaries }}
+        INPUT_ANNOTATE: ${{ inputs.annotate }}
       run: |
         cd "$GITHUB_WORKSPACE"
+        rm -f "$GITHUB_WORKSPACE/revet-results.sarif"
         args=(scan --kind "$INPUT_KIND" --format "$INPUT_FORMAT" --output "$GITHUB_WORKSPACE/revet-results.sarif")
         if [ -n "$INPUT_BASE" ]; then
           # Normalize full refs: refs/heads/main must fetch branch "main",
@@ -88,8 +99,32 @@ runs:
         if [ "$INPUT_FAIL_ON_FINDINGS" != "true" ]; then
           args+=(--no-fail-on-findings)
         fi
-        bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" "${args[@]}"
+        if [ "$INPUT_ANNOTATE" = "true" ]; then
+          args+=(--annotate)
+        fi
+        status=0; bun "$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts" "${args[@]}" || status=$?
+        echo "exit-code=$status" >> "$GITHUB_OUTPUT"
       shell: bash
 
-    # Uploading revet-results.sarif (the sarif/both formats) to code scanning
-    # or artifact storage is left to the consumer's workflow.
+    # SARIF is uploaded to code scanning by default; the consumer must grant
+    # security-events: write or the upload warns and continues.
+    - name: Upload SARIF to code scanning
+      id: upload
+      if: ${{ inputs.upload-sarif == 'true' && inputs.format != 'json' && hashFiles('revet-results.sarif') != '' }}
+      uses: github/codeql-action/upload-sarif@v3
+      continue-on-error: true
+      with:
+        sarif_file: revet-results.sarif
+        category: bun-revet-scanner-${{ inputs.kind }}
+
+    - name: Warn on code scanning upload failure
+      if: ${{ steps.upload.outcome == 'failure' }}
+      run: 'echo "::warning title=Code scanning upload failed::SARIF upload failed; grant security-events: write to publish results to code scanning."'
+      shell: bash
+
+    - name: Fail on fatal findings
+      if: ${{ always() && steps.scan.outputs.exit-code != '' && steps.scan.outputs.exit-code != '0' }}
+      run: |
+        echo "::error title=Scan failed::The scanner reported fatal findings."
+        exit 1
+      shell: bash
