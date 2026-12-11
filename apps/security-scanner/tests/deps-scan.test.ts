@@ -66,6 +66,69 @@ describe("loadPackages", () => {
     ]);
   });
 
+  test("derives identities from resolved specs, not installation-path keys", async () => {
+    const root = project();
+    // bun.lock keys are installation paths: nested entries append the real
+    // package name to a parent path, and npm aliases use the alias as the
+    // key. The resolved spec in value[0] carries the real name@version.
+    writeFileSync(
+      join(root, "bun.lock"),
+      JSON.stringify({
+        lockfileVersion: 2,
+        packages: {
+          "is-number": ["is-number@7.0.0", ""],
+          "@babel/core/semver": ["semver@6.3.2", ""],
+          // Same real package@version as the nested entry above: deduped.
+          semver: ["semver@6.3.2", ""],
+          "@babel/core/@scope/pkg": ["@scope/pkg@1.2.3", ""],
+          "@typescript/old": ["typescript@6.0.3", ""],
+          "@contextrx/particle-health-api/typescript": [
+            "@typescript/typescript6@6.0.2",
+            "",
+          ],
+          "web-vitals-soft-navs": ["web-vitals@6.2.1", ""],
+          "@mwillbanks/bun-revet-scanner": [
+            "@mwillbanks/bun-revet-scanner@workspace:apps/security-scanner",
+          ],
+        },
+      }),
+    );
+    const packages = await loadPackages(root);
+    expect(packages).toEqual([
+      {
+        name: "is-number",
+        version: "7.0.0",
+        tarball: "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      },
+      {
+        name: "semver",
+        version: "6.3.2",
+        tarball: "https://registry.npmjs.org/semver/-/semver-6.3.2.tgz",
+      },
+      {
+        name: "@scope/pkg",
+        version: "1.2.3",
+        tarball: "https://registry.npmjs.org/@scope/pkg/-/pkg-1.2.3.tgz",
+      },
+      {
+        name: "typescript",
+        version: "6.0.3",
+        tarball: "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz",
+      },
+      {
+        name: "@typescript/typescript6",
+        version: "6.0.2",
+        tarball:
+          "https://registry.npmjs.org/@typescript/typescript6/-/typescript6-6.0.2.tgz",
+      },
+      {
+        name: "web-vitals",
+        version: "6.2.1",
+        tarball: "https://registry.npmjs.org/web-vitals/-/web-vitals-6.2.1.tgz",
+      },
+    ]);
+  });
+
   test("throws when the lockfile is missing", async () => {
     const root = project();
     await expect(loadPackages(root)).rejects.toThrow(/lockfile/i);
