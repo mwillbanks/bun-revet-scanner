@@ -134,6 +134,35 @@ describe("scan subcommand", () => {
     expect(parsed.runs?.[0]?.results).toEqual([]);
   });
 
+  test("--annotate parses, emits no annotations for a clean scan, and keeps stdout pure", async () => {
+    const root = project();
+    const { code, stdout } = await captureConsole(() =>
+      main(["scan", "--kind", "secrets", "--files", "", "--annotate"], root),
+    );
+    expect(code).toBe(0);
+    expect(stdout).not.toContain("::error");
+    expect(stdout).not.toContain("::warning");
+    expect(stdout).not.toContain("::notice");
+
+    const json = await captureConsole(() =>
+      main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--files",
+          "",
+          "--format",
+          "json",
+          "--annotate",
+        ],
+        root,
+      ),
+    );
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toMatchObject({ findings: [] });
+  });
+
   test("--staged and --files together are a usage error", async () => {
     const root = project();
     const code = await main(

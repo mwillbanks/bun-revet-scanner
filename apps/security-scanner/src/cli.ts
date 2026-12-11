@@ -41,6 +41,7 @@ import {
 } from "./code-scan.ts";
 import { downloadBinary } from "./binaries.ts";
 import { buildMultiRunSarif } from "./sarif.ts";
+import { emitGithubAnnotations } from "./github-annotations.ts";
 import {
   installHook,
   uninstallHook,
@@ -380,7 +381,7 @@ const usage =
 const scanUsage =
   "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
-  "            [--fail-on-findings|--no-fail-on-findings]";
+  "            [--fail-on-findings|--no-fail-on-findings] [--annotate]";
 
 const hookUsage =
   "Usage: bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]";
@@ -834,6 +835,7 @@ async function runScan(
         "download-binaries": { type: "boolean" },
         "fail-on-findings": { type: "boolean" },
         "no-fail-on-findings": { type: "boolean" },
+        annotate: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     }));
@@ -1027,6 +1029,8 @@ async function runScan(
       console.log(out.text);
     }
   }
+
+  if (values.annotate) emitGithubAnnotations(result.findings);
 
   const failOnFindings = values["no-fail-on-findings"]
     ? false
