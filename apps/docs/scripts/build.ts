@@ -1,10 +1,101 @@
 import { mkdir } from "node:fs/promises";
 import { resolve, dirname, posix } from "node:path";
-import { pages, normalizeBase, pagePath } from "../src/pages.ts";
+import {
+  pages,
+  normalizeBase,
+  pagePath,
+  site,
+  type DocsPage,
+} from "../src/pages.ts";
 import type { SearchPage } from "../src/search.ts";
 
 const project = resolve(import.meta.dirname, "..");
 const origin = "https://docs.invalid";
+const socialImage = {
+  file: "social-preview.png",
+  width: 1280,
+  height: 640,
+  alt: "Bun Revet Scanner. Install-time dependency checks, secret and code scanning. Two interlocking blocks frame a dependency being scanned.",
+} as const;
+
+const sections = new Map<string, DocsPage[]>();
+for (const page of pages) {
+  const group = sections.get(page.section) ?? [];
+  group.push(page);
+  sections.set(page.section, group);
+}
+
+function canonical(slug: string): string {
+  return new URL(pagePath("", slug), site.url).href;
+}
+
+function renderMetadata(page: DocsPage): string {
+  const url = canonical(page.slug);
+  const title = page.slug
+    ? `${page.title} · ${site.name}`
+    : `${site.name} · Dependency, Secret & Code Scanning`;
+  const image = new URL(`assets/${socialImage.file}`, site.url).href;
+  const structuredData = page.slug
+    ? {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Overview",
+            item: site.url,
+          },
+          { "@type": "ListItem", position: 2, name: page.title, item: url },
+        ],
+      }
+    : {
+        "@graph": [
+          { "@type": "WebSite", name: site.name, url: site.url },
+          {
+            "@type": "SoftwareApplication",
+            name: site.name,
+            url: site.url,
+            description: site.description,
+            applicationCategory: "DeveloperApplication",
+            softwareRequirements: "Bun 1.4.5 or later",
+            license: `${site.repository}/blob/main/LICENSE`,
+            sameAs: [site.repository, site.npm],
+          },
+        ],
+      };
+  const json = JSON.stringify({
+    "@context": "https://schema.org",
+    ...structuredData,
+  }).replaceAll("<", "\\u003c");
+  const tags = [
+    ["name", "description", page.description],
+    ["name", "robots", "max-image-preview:large"],
+    ["property", "og:type", "website"],
+    ["property", "og:site_name", site.name],
+    ["property", "og:title", title],
+    ["property", "og:description", page.description],
+    ["property", "og:url", url],
+    ["property", "og:image", image],
+    ["property", "og:image:type", "image/png"],
+    ["property", "og:image:width", socialImage.width],
+    ["property", "og:image:height", socialImage.height],
+    ["property", "og:image:alt", socialImage.alt],
+    ["name", "twitter:card", "summary_large_image"],
+    ["name", "twitter:title", title],
+    ["name", "twitter:description", page.description],
+    ["name", "twitter:image", image],
+    ["name", "twitter:image:alt", socialImage.alt],
+  ];
+  return `<title>${Bun.escapeHTML(title)}</title>
+  <link rel="canonical" href="${url}">
+  ${tags
+    .map(
+      ([attribute, key, content]) =>
+        `<meta ${attribute}="${key}" content="${Bun.escapeHTML(String(content))}">`,
+    )
+    .join("\n  ")}
+  <script type="application/ld+json">${json}</script>`;
+}
 export interface BuildOptions {
   base?: string;
   outDir?: string;
@@ -58,18 +149,12 @@ export async function rewriteContent(
 }
 
 export function renderPage(
-  title: string,
-  slug: string,
+  page: DocsPage,
   body: string,
   base: string,
   intro = "",
 ): string {
-  const sections = new Map<string, (typeof pages)[number][]>();
-  for (const page of pages) {
-    const group = sections.get(page.section) ?? [];
-    group.push(page);
-    sections.set(page.section, group);
-  }
+  const { slug } = page;
   const nav = [...sections.entries()]
     .map(
       ([section, group]) =>
@@ -86,8 +171,7 @@ export function renderPage(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Bun Revet Scanner installation and security policy documentation">
-  <title>${Bun.escapeHTML(title)} · Bun Revet Scanner</title>
+  ${renderMetadata(page)}
   <link rel="icon" href="${base}assets/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="${base}assets/style.css">
   <script type="module" src="${base}assets/client.js"></script>
@@ -96,7 +180,7 @@ export function renderPage(
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header"><div class="site-header-inner">
     <a class="brand" href="${base}"><img src="${base}assets/logo.svg" width="44" height="33" alt="">Bun Revet Scanner</a>
-    <a href="https://github.com/mwillbanks/bun-revet-scanner">GitHub</a>
+    <a href="${site.repository}">GitHub</a>
   </div></header>
   <div class="layout${slug ? "" : " layout-home"}">
     <aside>
@@ -147,14 +231,18 @@ export async function buildDocs(options: BuildOptions = {}): Promise<void> {
   });
   if (!result.success)
     throw new AggregateError(result.logs, "Documentation asset build failed");
-  await Promise.all(
-    ["style.css", "logo.svg", "hero.svg"].map((asset) =>
+  await Promise.all([
+    ...["style.css", "logo.svg", "hero.svg"].map((asset) =>
       Bun.write(
         resolve(out, "assets", asset),
         Bun.file(resolve(project, "src", asset)),
       ),
     ),
-  );
+    Bun.write(
+      resolve(out, "assets", socialImage.file),
+      Bun.file(resolve(project, "../../.github", socialImage.file)),
+    ),
+  ]);
   for (const page of pages) {
     const file = resolve(project, "content", page.file);
     const source = await Bun.file(file).text();
@@ -177,10 +265,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<void> {
     const body = await render(split < 0 ? "" : source.slice(split));
     const destination = resolve(out, page.slug, "index.html");
     await mkdir(dirname(destination), { recursive: true });
-    await Bun.write(
-      destination,
-      renderPage(page.title, page.slug, body, base, intro),
-    );
+    await Bun.write(destination, renderPage(page, body, base, intro));
     await Bun.write(resolve(out, `${page.slug || "index"}.md`), source);
     let text = "";
     await new HTMLRewriter()
@@ -197,13 +282,31 @@ export async function buildDocs(options: BuildOptions = {}): Promise<void> {
       text: text.replace(/\s+/g, " ").trim(),
     });
     markdown.push(
-      `# ${page.title}\n\nSource: ${pagePath(base, page.slug)}\n\n${source}`,
+      `# ${page.title}\n\nSource: ${canonical(page.slug)}\n\n${source}`,
     );
   }
   await Bun.write(resolve(out, "search.json"), JSON.stringify(index));
+  const agentSections = [...sections].map(
+    ([section, group]) =>
+      `## ${section}\n\n${group
+        .map((page) => {
+          const url = new URL(`${page.slug || "index"}.md`, site.url).href;
+          return `- [${page.title}](${url}): ${page.description}`;
+        })
+        .join("\n")}`,
+  );
   await Bun.write(
     resolve(out, "llms.txt"),
-    `# Bun Revet Scanner\n\n${pages.map((page) => `- [${page.title}](${base}${page.slug || "index"}.md)`).join("\n")}\n`,
+    `# ${site.name}\n\n> ${site.description}\n\n${agentSections.join("\n\n")}\n\n## Resources\n\n- [Complete documentation](${site.url}llms-full.txt)\n- [Source code](${site.repository})\n- [npm package](${site.npm})\n`,
+  );
+  await Bun.write(
+    resolve(out, "sitemap.xml"),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
+      .map(
+        (page) =>
+          `  <url><loc>${Bun.escapeHTML(canonical(page.slug))}</loc></url>`,
+      )
+      .join("\n")}\n</urlset>\n`,
   );
   await Bun.write(resolve(out, "llms-full.txt"), markdown.join("\n\n---\n\n"));
   await Bun.write(resolve(out, ".nojekyll"), "");

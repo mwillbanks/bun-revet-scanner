@@ -48,8 +48,7 @@ describe("native documentation", () => {
   });
   test("renders static navigation, escaped titles, and the requested base", () => {
     const html = renderPage(
-      "<Title>",
-      "setup",
+      { ...pages[1]!, title: "<Title>" },
       "<h1>Installation</h1>",
       "/bun-revet-scanner/",
     );
@@ -58,8 +57,7 @@ describe("native documentation", () => {
     expect(html).toContain('href="/bun-revet-scanner/assets/logo.svg"');
     expect(html).not.toContain('class="hero-art"');
     const home = renderPage(
-      "Bun Revet Scanner",
-      "",
+      pages[0]!,
       "<h1>Bun Revet Scanner</h1>",
       "/bun-revet-scanner/",
     );
@@ -69,8 +67,7 @@ describe("native documentation", () => {
   });
   test("groups navigation by section in registry order", () => {
     const html = renderPage(
-      "Secret scanning",
-      "scanning/secrets",
+      pages.find((page) => page.slug === "scanning/secrets")!,
       "<h1>Secret scanning</h1>",
       "/bun-revet-scanner/",
     );
@@ -101,19 +98,23 @@ describe("native documentation", () => {
     expect(providers).toBeLessThan(configuration);
   });
   test("registers the three scanning pages with unique basenames", () => {
-    expect(pages).toContainEqual({
+    expect(
+      pages.find((page) => page.slug === "scanning/dependencies"),
+    ).toMatchObject({
       slug: "scanning/dependencies",
       title: "Dependency scanning",
       file: "scanning/dependencies.md",
       section: "Scanning",
     });
-    expect(pages).toContainEqual({
+    expect(
+      pages.find((page) => page.slug === "scanning/secrets"),
+    ).toMatchObject({
       slug: "scanning/secrets",
       title: "Secret scanning",
       file: "scanning/secrets.md",
       section: "Scanning",
     });
-    expect(pages).toContainEqual({
+    expect(pages.find((page) => page.slug === "scanning/code")).toMatchObject({
       slug: "scanning/code",
       title: "Code scanning",
       file: "scanning/code.md",

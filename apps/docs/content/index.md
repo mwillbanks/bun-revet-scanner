@@ -1,6 +1,6 @@
 # Bun Revet Scanner
 
-Bun Revet Scanner screens npm dependencies at install time and scans repositories for secrets and code — three scanners, one config file, one CLI, and one SARIF output shape.
+Bun Revet Scanner checks npm dependencies during Bun installs and scans repositories for exposed secrets and code security findings. The three scanners share one configuration file, one CLI, and SARIF reporting.
 
 [Install the scanner](setup.md), then pick the scanner you need: [dependency scanning](dependencies.md), [secret scanning](secrets.md), or [code scanning](code.md).
 
@@ -22,3 +22,13 @@ The scanner and this static documentation build use Bun 1.4.5. Bun supplies work
 - [Plugins](plugins.md): custom dependency providers and secret/code adapters.
 - [Privacy](privacy.md): what leaves your machine.
 - [Troubleshooting](troubleshooting.md): installation and service failures.
+
+## Common questions
+
+### Does Bun Revet Scanner check dependencies before they are installed?
+
+Yes. Once configured in Bun's install security hook, it checks eligible public npm dependencies and can block installation when findings meet your policy. [Configure dependency scanning](dependencies.md).
+
+### Can I run secret and code scans in GitHub Actions?
+
+Yes. The GitHub Action can scan for secrets or run static code analysis, annotate pull requests, and upload SARIF to GitHub code scanning when the workflow has permission. See the [secret scanning](secrets.md#github-action) and [code scanning](code.md#github-action) examples.

@@ -11,6 +11,12 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 - Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log. The default OpenGrep timeout is now 30 seconds to allow for slower startup.
 
+### Improvements
+
+- Improve project discovery with docs search and social metadata, an updated npm listing, and a shared README and social preview image.
+  The docs also provide canonical URLs, a sitemap, and a grouped Markdown index. The npm
+  package links to the documentation and issue tracker.
+
 ## [0.3.0] - 2026-12-11
 
 ### Features
