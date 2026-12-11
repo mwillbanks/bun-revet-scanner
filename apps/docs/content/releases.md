@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Features
 
 - Make the GitHub Action Marketplace-ready and useful by default: SARIF upload to code
