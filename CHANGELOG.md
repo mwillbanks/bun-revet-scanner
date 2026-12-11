@@ -8,12 +8,7 @@ than the entries below.
 
 ### Bug fixes
 
-- Fix changed-file scans from shallow GitHub Action checkouts. Fetch full history when `base` is set.
-  Recover shallow histories before merge-base resolution. Preserve the depth-one checkout for full scans.
-  Pin nested actions to immutable commits and disable persisted checkout credentials.
-  Use the trusted scanner configuration to prevent repository Bun preloads from executing.
-  Reject executable custom adapters by default. Trusted workflows can explicitly enable them with `allow-custom-adapters`.
-  Add Git-backed regression tests for branch names, full branch references, and commit references.
+- Restore changed-file scans in the GitHub Action for shallow checkouts, and run the scan with the trusted scanner configuration so repository Bun preloads and enabled custom adapters cannot execute. Custom adapters are opt-in with `allow-custom-adapters: "true"`.
 
 ## [0.4.1] - 2026-12-11
 
