@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Features
 
 - Make the GitHub Action Marketplace-ready and useful by default: SARIF upload to code
