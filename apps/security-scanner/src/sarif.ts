@@ -9,6 +9,12 @@ const SARIF_LEVELS: Record<CodeSeverity, "error" | "warning" | "note"> = {
   unknown: "note",
 };
 
+const LEVEL_RANK: Record<"error" | "warning" | "note", number> = {
+  note: 0,
+  warning: 1,
+  error: 2,
+};
+
 // Only tools with a real, known home page get an informationUri; never
 // fabricate one from the tool name (e.g. deps has no such repository).
 const INFORMATION_URIS: Record<string, string> = {
@@ -50,11 +56,13 @@ function sarifResult(finding: CodeScanFinding): Record<string, unknown> {
 function rulesFor(findings: CodeScanFinding[]): Array<Record<string, unknown>> {
   const byId = new Map<string, Record<string, unknown>>();
   for (const finding of findings) {
+    const level = SARIF_LEVELS[finding.severity ?? "unknown"];
     const existing = byId.get(finding.ruleId);
     if (!existing) {
       byId.set(finding.ruleId, {
         id: finding.ruleId,
         ...(finding.url ? { helpUri: finding.url } : {}),
+        defaultConfiguration: { level },
       });
       continue;
     }
@@ -63,6 +71,12 @@ function rulesFor(findings: CodeScanFinding[]): Array<Record<string, unknown>> {
     // CodeScanFinding has no other rule-level metadata fields (description
     // is the per-result message), so helpUri is the only merged field here.
     if (!existing.helpUri && finding.url) existing.helpUri = finding.url;
+    const current = (
+      existing.defaultConfiguration as { level: "error" | "warning" | "note" }
+    ).level;
+    if (LEVEL_RANK[level] > LEVEL_RANK[current]) {
+      existing.defaultConfiguration = { level };
+    }
   }
   return [...byId.values()];
 }
