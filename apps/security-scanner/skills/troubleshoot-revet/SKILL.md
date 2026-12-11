@@ -3,7 +3,7 @@ name: troubleshoot-revet
 description: Diagnose blocked Bun installs, scanner coverage failures, and Revet provider or TLS issues without bypassing security policy.
 metadata:
   library: "@mwillbanks/bun-revet-scanner"
-  library_version: "0.3.1" # x-release-please-version
+  library_version: "0.4.0" # x-release-please-version
 ---
 
 # Troubleshoot scanner results
