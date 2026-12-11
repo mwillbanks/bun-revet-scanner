@@ -11,19 +11,21 @@ Settings resolve in this order, lowest to highest:
 3. `revet-scanner.toml`.
 4. `REVET_SCANNER_*` environment variables.
 
-Named settings merge across layers; arrays replace. Only four environment variables are supported — `REVET_SCANNER_FAIL_MODE`, `REVET_SCANNER_GLOBAL_TIMEOUT_MS`, `REVET_SCANNER_CACHE_TTL_SECONDS`, and `REVET_SCANNER_MAX_WORKERS` — and any other `REVET_SCANNER_*` variable stops startup as an unknown override. Invalid configuration stops startup; it is not a provider outage.
+Named settings merge across layers; arrays replace. Only six environment variables are supported — `REVET_SCANNER_FAIL_MODE`, `REVET_SCANNER_GLOBAL_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_WORKERS`, `REVET_SCANNER_CACHE_TTL_SECONDS`, and `REVET_SCANNER_MAX_WORKERS` — and any other `REVET_SCANNER_*` variable stops startup as an unknown override. Invalid configuration stops startup; it is not a provider outage.
 
 The initializer accepts command flags for initialization only. They do not become hidden overrides for later installs.
 
 ## Dependency policy
 
-The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. All requests, retries, and fallback stages share the five-second deadline. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
+The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. Provider requests, retries, and fallback stages share the global deadline (five seconds by default, up to ten minutes). Package verification runs before the providers on its own budget — `verification_timeout_ms` (60 seconds by default) and `verification_workers` (16 by default) — so registry checks never consume provider time. Raise the global deadline and provider `timeout_ms` values for large lockfiles. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
 
 Setup writes your selected adapter flags and policy as active TOML settings. To define an explicit fallback tree, list all stages you want to use because the array replaces the default tree. When no explicit tree is given and the default first-stage adapter is disabled, the tree is rebuilt from the enabled adapters (the first as primary, the rest as a fallback stage).
 
 ```toml
 fail_mode = "open"
 global_timeout_ms = 5000
+verification_timeout_ms = 60000
+verification_workers = 16
 cache_ttl_seconds = 21600
 max_workers = 4
 
@@ -67,7 +69,23 @@ retries = 0
 enabled = false
 ```
 
-`fail_mode = "open"` (the default) returns known findings when coverage falls short; `"closed"` blocks with incomplete coverage. Neither suppresses a known finding. See [Dependency scanning](dependencies.md) and [policy](policy.md).
+`fail_mode = "open"` (the default) returns known findings when coverage falls short; `"closed"` blocks with incomplete coverage. See [Dependency scanning](dependencies.md) and [policy](policy.md).
+
+### Dependency ignores
+
+Suppress specific dependency findings in `revet-scanner.toml`. Each entry requires a human `reason`; an empty reason is a configuration error. Omit `id` to suppress every finding for the package. Set `version` to an exact version or a semver range to scope the entry. Ignores apply before severity and failure decisions and before SARIF output. Suppressed findings are counted and listed with their reason in the JSON output (`suppressedFindings` and `suppressedCount`) and reported in the install diagnostic.
+
+```toml
+[[dependency_ignores]]
+package = "lodash"
+id = "GHSA-r5fr-rjxr-66jc"
+reason = "Replaced by lodash-es; removal tracked in the cleanup ticket."
+
+[[dependency_ignores]]
+package = "example-internal"
+version = ">=1.0.0 <2.0.0"
+reason = "Internal stub with no network surface."
+```
 
 ## Secrets
 
@@ -86,6 +104,18 @@ enabled = true
 timeout_ms = 10000
 ```
 
+Exclude paths and suppress specific findings in the same file. Exclusions filter input files when the scanner passes a file list, and filter findings for every adapter. Suppressed findings appear with their reason in the JSON output and never reach SARIF or the failure decision.
+
+```toml
+[secret_scanning]
+exclude_paths = ["**/tests/**", "**/*.test.ts"]
+
+[[secret_scanning.ignores]]
+rule_id = "generic-api-key"
+path = "src/fixtures/**"
+reason = "Documented fake credential in fixtures."
+```
+
 ## Code scanning
 
 Configuration lives under `[code_scanning]`, with its own policy and adapters; see [Code scanning](code.md).
@@ -97,6 +127,18 @@ policy = { mode = "fallback-tree", fatal_severities = ["malware", "critical", "h
 [code_scanning.adapters.opengrep]
 enabled = true
 timeout_ms = 10000
+```
+
+Code scanning accepts the same ignore settings. Each `ignores` entry requires a `reason` and a `rule_id`, a `path` glob, or both.
+
+```toml
+[code_scanning]
+exclude_paths = ["**/generated/**"]
+
+[[code_scanning.ignores]]
+rule_id = "ts-console"
+path = "src/legacy/**"
+reason = "Legacy single-file demo."
 ```
 
 Secrets adapters: `betterleaks` (default, the only built-in that loads), `kingfisher`, `trufflehog`, `custom`. Code adapters: `opengrep` (default, the only built-in that loads), `semgrep`, `bearer`, `codex-security`, `custom`. The alternative names below are recognized in configuration but have no built-in implementation today: enabling one makes that runner fail to load, and the per-kind policy evaluates it as a failed adapter (incomplete coverage), not as a clean result.

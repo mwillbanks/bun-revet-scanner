@@ -6,6 +6,19 @@ than the entries below.
 
 ## [Unreleased]
 
+### Features
+
+- Add config-file ignores for all scan kinds in `revet-scanner.toml`: `[[dependency_ignores]]`
+  entries (package, optional advisory id/version, mandatory `reason`),
+  `exclude_paths` globs, and `[[secret_scanning.ignores]]` / `[[code_scanning.ignores]]`
+  entries (rule id and/or path, mandatory `reason`). Suppressed findings are excluded
+  before severity, failure, and SARIF decisions and are reported with their reason and
+  count in the JSON output.
+- Raise timeout and worker limits (global and per-provider timeouts to ten minutes,
+  `max_workers` to 64) and give package verification its own budget
+  (`verification_timeout_ms`, default 60s; `verification_workers`, default 16) so
+  registry checks no longer consume the provider deadline on large lockfiles.
+
 ## [0.3.1] - 2026-12-11
 
 ### Bug fixes

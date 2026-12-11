@@ -24,7 +24,9 @@ See [Dependency providers](../providers.md) for the deeper provider reference, a
 
 The default policy is a `fallback-tree` with malware and critical severities fatal and high, medium, and unknown severities warning. `fail_mode = "open"` (the default) returns known findings when coverage falls short; `fail_mode = "closed"` blocks the install with incomplete coverage. Neither mode suppresses a known finding. See [Policy and CI](../policy.md).
 
-All requests, retries, and fallback stages share the configured global deadline (five seconds by default). Successful OSV and npm results are cached for six hours by default. See [Cache](../cache.md).
+Provider requests, retries, and fallback stages share the configured global deadline (five seconds by default, up to ten minutes). Verification of public coordinates runs on a separate budget (`verification_timeout_ms` and `verification_workers`) before the providers start, so a large lockfile cannot spend the provider deadline on registry checks. Successful OSV and npm results are cached for six hours by default. See [Cache](../cache.md).
+
+Suppress an accepted finding with a `[[dependency_ignores]]` entry (package, optional advisory `id` or `version`, mandatory `reason`). Suppressed findings are excluded before the failure decision and from SARIF, and are reported in the JSON output and install diagnostic. See [Configuration](../configuration.md#dependency-ignores).
 
 ## Scanning a lockfile directly
 

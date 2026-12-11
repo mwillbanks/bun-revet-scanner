@@ -29,6 +29,8 @@ export interface CodeScanResult {
   sarif: unknown;
   complete: boolean;
   failOnFindings?: boolean;
+  suppressedFindings?: Array<CodeScanFinding & { reason: string }>;
+  excludedFiles?: string[];
 }
 
 export interface CodeScanContext {

@@ -964,6 +964,8 @@ async function runScan(
         sarif: buildMultiRunSarif(zeroResultRuns(config, kind as CodeScanKind)),
         complete: true,
         failOnFindings: false,
+        suppressedFindings: [],
+        excludedFiles: [],
       };
     } else {
       result = await scanCode(

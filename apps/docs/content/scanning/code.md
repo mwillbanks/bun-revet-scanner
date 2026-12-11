@@ -36,6 +36,8 @@ timeout_ms = 30000
 
 The default policy fails the scan on malware, critical, and high findings. `--fail-on-findings` (the default) and `--no-fail-on-findings` control whether fatal findings fail the command; an incomplete scan always fails.
 
+Exclude paths with `exclude_paths` globs and suppress specific findings with `[[code_scanning.ignores]]` entries (`rule_id` and/or `path` glob, mandatory `reason`) in `revet-scanner.toml`. The scanner applies both in its shared scan layer for every code adapter. Suppressed findings are listed with their reason in the JSON output and excluded from SARIF and the failure decision. See [Configuration](../configuration.md#code-scanning).
+
 ## Output
 
 `--format sarif|json|both` (default `both`) selects the output. SARIF with the default `sarif` format goes to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs; only in an interactive terminal it is written to `.revet/sarif/code-<timestamp>.sarif`. `--output <path>` forces a path and is also honored by `--format json`, which emits a single valid JSON document containing the findings and scan metadata.

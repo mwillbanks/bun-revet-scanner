@@ -81,6 +81,18 @@ The action fetches the `base` ref when it is set so shallow checkouts can resolv
 
 Configuration lives in `revet-scanner.toml`, with per-kind sections `[secret_scanning]` and `[code_scanning]` for the secret and code adapters and policies. Settings from the `revetScanner` object in `package.json` provide defaults that `revet-scanner.toml` overrides; `REVET_SCANNER_*` environment variables override both for the settings they support (for example `REVET_SCANNER_FAIL_MODE`). By default, incomplete dependency-provider coverage produces a diagnostic without hiding known advisories; set `fail_mode = "closed"` to require coverage. Bun stops for fatal advisories and also stops for warn advisories in a noninteractive install.
 
+All scan kinds accept ignores in the same file, each with a mandatory human `reason`: `[[dependency_ignores]]` entries (package, optional advisory `id`/`version`) for dependencies, and `exclude_paths` globs plus `[[secret_scanning.ignores]]` / `[[code_scanning.ignores]]` entries (`rule_id` and/or `path`) for secrets and code. Suppressed findings are reported with their reason in the JSON output and count. Timeouts scale to large lockfiles: verify packages on their own budget (`verification_timeout_ms`, `verification_workers`) so registry checks never consume the provider deadline (`global_timeout_ms` and per-adapter `timeout_ms`, up to ten minutes).
+
+```toml
+[[dependency_ignores]]
+package = "lodash"
+id = "GHSA-r5fr-rjxr-66jc"
+reason = "Replaced by lodash-es; removal tracked in the cleanup ticket."
+
+[secret_scanning]
+exclude_paths = ["**/tests/**", "**/*.test.ts"]
+```
+
 Only eligible public npm coordinates go to dependency providers. Secret and code scans run locally; the only output that leaves your machine is the SARIF or JSON report you choose to publish. Keep Bun's minimum release age and lifecycle-script trust settings enabled where appropriate. Telemetry is off unless configured. For full configuration, see the [documentation](https://mwillbanks.github.io/bun-revet-scanner/).
 
 ## Development

@@ -16,7 +16,7 @@
     },
     "apps/security-scanner": {
       "name": "@mwillbanks/bun-revet-scanner",
-      "version": "0.1.0",
+      "version": "0.3.1",
       "bin": {
         "bun-revet-scanner": "./src/cli.ts",
       },

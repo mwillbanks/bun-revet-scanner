@@ -14,7 +14,13 @@ import {
 } from "./config.ts";
 import { WorkerRunner, type BatchRunner } from "./runner.ts";
 import { exportTelemetry, type ScanMetrics } from "./telemetry.ts";
+import {
+  filterDependencyIgnores,
+  type SuppressedDependencyFinding,
+} from "./ignores.ts";
 import { secureFetch } from "./transport.ts";
+export { filterDependencyIgnores } from "./ignores.ts";
+export type { SuppressedDependencyFinding } from "./ignores.ts";
 
 export interface Clock {
   now(): number;
@@ -35,6 +41,7 @@ export interface ScanDependencies {
   diagnostic?: (message: string) => void;
   secret?: (name: string) => Promise<string | null>;
   telemetry?: typeof exportTelemetry;
+  onSuppressedFindings?: (suppressed: SuppressedDependencyFinding[]) => void;
 }
 export interface ResolvedInput extends PackageInput {
   tarball?: string;
@@ -183,12 +190,6 @@ export async function scanPackages(
   if (!inputs.length) return [];
   const clock = dependencies.clock ?? systemClock;
   const started = clock.now();
-  const deadline = started + config.global_timeout_ms;
-  const stop = new AbortController();
-  const cancelDeadline = clock.schedule(
-    () => stop.abort(),
-    config.global_timeout_ms,
-  );
   const runner = dependencies.runner ?? new WorkerRunner(config.max_workers);
   const cache =
     dependencies.cache === undefined ? openCache() : dependencies.cache;
@@ -218,23 +219,48 @@ export async function scanPackages(
     });
   const packages: PackageInput[] = [];
   const pendingVerification = [...candidates];
-  await Promise.all(
-    Array.from(
-      { length: Math.min(config.max_workers, candidates.length) },
-      async () => {
-        while (pendingVerification.length && !stop.signal.aborted) {
-          const pkg = pendingVerification.shift()!;
-          try {
-            if (await cancelled(verify(pkg, stop.signal), stop.signal))
-              packages.push(pkg);
-          } catch {
-            /* Unverified packages never leave for advisory providers. */
-          }
-        }
-      },
-    ),
+  // Verification (one registry HEAD per package) runs on its own budget so
+  // it cannot consume the provider deadline; the provider deadline starts
+  // only after verification settles.
+  const verifyStop = new AbortController();
+  const cancelVerifyDeadline = clock.schedule(
+    () => verifyStop.abort(),
+    config.verification_timeout_ms,
   );
+  try {
+    await Promise.all(
+      Array.from(
+        {
+          length: Math.min(config.verification_workers, candidates.length),
+        },
+        async () => {
+          while (pendingVerification.length && !verifyStop.signal.aborted) {
+            const pkg = pendingVerification.shift()!;
+            try {
+              if (
+                await cancelled(
+                  verify(pkg, verifyStop.signal),
+                  verifyStop.signal,
+                )
+              )
+                packages.push(pkg);
+            } catch {
+              /* Unverified packages never leave for advisory providers. */
+            }
+          }
+        },
+      ),
+    );
+  } finally {
+    cancelVerifyDeadline();
+  }
   packages.sort((a, b) => packageKey(a).localeCompare(packageKey(b)));
+  const deadline = clock.now() + config.global_timeout_ms;
+  const stop = new AbortController();
+  const cancelDeadline = clock.schedule(
+    () => stop.abort(),
+    config.global_timeout_ms,
+  );
   const findings: Finding[] = [];
   const metrics: ScanMetrics = {
     durationMs: 0,
@@ -371,7 +397,17 @@ export async function scanPackages(
       satisfied &&
       eligible.length === inputs.length &&
       packages.length === candidates.length;
-    const advisories = findingsToAdvisories(findings, config);
+    const filtered = filterDependencyIgnores(
+      findings,
+      config.dependency_ignores,
+    );
+    if (filtered.suppressed.length) {
+      dependencies.onSuppressedFindings?.(filtered.suppressed);
+      diagnostic(
+        `Bun Revet Scanner: suppressed ${filtered.suppressed.length} dependency finding(s) matching dependency_ignores.`,
+      );
+    }
+    const advisories = findingsToAdvisories(filtered.findings, config);
     if (!satisfied) {
       if (config.fail_mode === "closed")
         advisories.push({
