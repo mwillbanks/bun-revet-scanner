@@ -111,6 +111,110 @@ describe("scan subcommand", () => {
       );
       expect(code).toBe(0);
     }
+    const output = join(root, "out.sarif");
+    const code = await main(
+      [
+        "scan",
+        "--kind",
+        "secrets",
+        "--files",
+        "",
+        "--format",
+        "sarif",
+        "--output",
+        output,
+      ],
+      root,
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(readFileSync(output, "utf8")) as {
+      runs?: Array<{
+        results?: unknown;
+        tool?: { driver?: { name?: string; version?: string } };
+      }>;
+    };
+    expect(parsed.runs).toHaveLength(1);
+    expect(parsed.runs?.[0]?.results).toEqual([]);
+    // Same tool identity a real secrets scan emits, so uploading this
+    // run clears betterleaks alerts instead of adding a spurious tool.
+    expect(parsed.runs?.[0]?.tool?.driver?.name).toBe("betterleaks");
+    expect(parsed.runs?.[0]?.tool?.driver?.version).toBe("1.0.0");
+  });
+
+  // Findings-level annotation formatting/stderr routing is pinned in
+  // github-annotations.test.ts; here the flag only needs to parse on a
+  // clean scan without polluting stdout (incl. the JSON document).
+  test("--annotate parses on a clean scan and keeps stdout pure", async () => {
+    const root = project();
+    const { code, stdout } = await captureConsole(() =>
+      main(["scan", "--kind", "secrets", "--files", "", "--annotate"], root),
+    );
+    expect(code).toBe(0);
+    expect(stdout).not.toContain("::error");
+    expect(stdout).not.toContain("::warning");
+    expect(stdout).not.toContain("::notice");
+
+    const json = await captureConsole(() =>
+      main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--files",
+          "",
+          "--format",
+          "json",
+          "--annotate",
+        ],
+        root,
+      ),
+    );
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toMatchObject({ findings: [] });
+  });
+
+  test("--annotate emits findings as stderr annotations; without it, none", async () => {
+    const root = project();
+    const modulePath = join(root, "custom-adapter.ts");
+    writeFileSync(
+      modulePath,
+      `export const adapter = { scan: async () => ({ findings: [{ tool: "my-custom", ruleId: "my-custom:example", severity: "high", file: "src/a.ts", line: 3, column: 1, description: "Example finding" }], sarif: {}, complete: true }) };\n`,
+    );
+    writeFileSync(
+      join(root, "revet-scanner.toml"),
+      [
+        "[secret_scanning]",
+        "[secret_scanning.policy]",
+        'mode = "fallback-tree"',
+        'fatal_severities = ["high"]',
+        'warn_severities = ["medium"]',
+        "[[secret_scanning.policy.tree]]",
+        'id = "primary"',
+        'adapters = ["my-custom"]',
+        'require = "all"',
+        'on_failure = "apply_fail_mode"',
+        "[secret_scanning.adapters.betterleaks]",
+        "enabled = false",
+        "[[secret_scanning.adapters.custom]]",
+        'name = "my-custom"',
+        `module = ${JSON.stringify(modulePath)}`,
+        "enabled = true",
+        "",
+      ].join("\n"),
+    );
+    const base = ["scan", "--kind", "secrets", "--files", "src/a.ts"];
+    const annotated = await captureConsole(() =>
+      main([...base, "--annotate"], root),
+    );
+    expect(annotated.code).toBe(1);
+    expect(annotated.stderr).toContain("::error file=src/a.ts,line=3");
+    expect(annotated.stderr).toContain("Example finding");
+    expect(annotated.stdout).not.toContain("::error");
+
+    const plain = await captureConsole(() => main(base, root));
+    expect(plain.code).toBe(1);
+    expect(plain.stderr).not.toContain("::error");
+    expect(plain.stdout).not.toContain("::error");
   });
 
   test("--staged and --files together are a usage error", async () => {

@@ -115,6 +115,35 @@ function dedupe(findings: CodeScanFinding[]): CodeScanFinding[] {
   return result;
 }
 
+function requireEnabledAdapters(
+  config: ScannerConfig,
+  kind: CodeScanKind,
+): string[] {
+  const enabled = enabledCodeAdapters(config, kind);
+  if (enabled.length === 0)
+    throw new Error(`No enabled ${kind} adapters in configuration`);
+  return enabled;
+}
+
+/**
+ * One zero-result run per enabled adapter, with the same tool identity
+ * (name, version "1.0.0") a real scan emits — so uploading this SARIF
+ * clears that adapter/category's stale alerts instead of adding a
+ * spurious second tool.
+ */
+export function zeroResultRuns(
+  config: ScannerConfig,
+  kind: CodeScanKind,
+): Array<{
+  tool: { name: string; version: string };
+  findings: CodeScanFinding[];
+}> {
+  return requireEnabledAdapters(config, kind).map((name) => ({
+    tool: { name, version: "1.0.0" },
+    findings: [],
+  }));
+}
+
 export async function scanCode(
   kind: CodeScanKind,
   input: CodeScanInput,
@@ -125,7 +154,7 @@ export async function scanCode(
   const policy = kindConfig.policy;
   const diagnostic = deps.diagnostic ?? (() => {});
   const loadAdapter = deps.loadAdapter ?? loadCodeAdapter;
-  const enabled = enabledCodeAdapters(config, kind);
+  const enabled = requireEnabledAdapters(config, kind);
   interface Runner {
     name: string;
     adapter?: CodeScanAdapter;

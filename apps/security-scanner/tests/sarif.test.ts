@@ -77,6 +77,33 @@ describe("findingsToSarifResult", () => {
     }
   });
 
+  test("rule defaultConfiguration.level is the highest severity among its findings", () => {
+    const sarif = findingsToSarifResult(
+      [
+        finding({ severity: "low", ruleId: "rule-mixed" }),
+        finding({ severity: "high", ruleId: "rule-mixed" }),
+        finding({ severity: "medium", ruleId: "rule-medium" }),
+        finding({ severity: "low", ruleId: "rule-note" }),
+        finding({ severity: "unknown", ruleId: "rule-note" }),
+      ],
+      { name: "betterleaks", version: "8.24.3" },
+    ) as Record<string, any>;
+    expect(sarif.runs[0].tool.driver.rules).toEqual([
+      {
+        id: "rule-mixed",
+        defaultConfiguration: { level: "error" },
+      },
+      {
+        id: "rule-medium",
+        defaultConfiguration: { level: "warning" },
+      },
+      {
+        id: "rule-note",
+        defaultConfiguration: { level: "note" },
+      },
+    ]);
+  });
+
   test("includes url as an issue reference when present", () => {
     const sarif = findingsToSarifResult(
       [finding({ url: "https://example.com/rule/1" })],
@@ -91,6 +118,7 @@ describe("findingsToSarifResult", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/rule/1",
+        defaultConfiguration: { level: "error" },
       },
     ]);
   });
@@ -101,7 +129,10 @@ describe("findingsToSarifResult", () => {
       version: "8.24.3",
     }) as Record<string, any>;
     expect(sarif.runs[0].tool.driver.rules).toEqual([
-      { id: "betterleaks:generic-api-key" },
+      {
+        id: "betterleaks:generic-api-key",
+        defaultConfiguration: { level: "error" },
+      },
     ]);
   });
 
@@ -114,6 +145,7 @@ describe("findingsToSarifResult", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/rule/1",
+        defaultConfiguration: { level: "error" },
       },
     ]);
     expect(sarif.runs[0].results).toHaveLength(2);
@@ -128,6 +160,7 @@ describe("findingsToSarifResult", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/rule/1",
+        defaultConfiguration: { level: "error" },
       },
     ]);
   });
@@ -144,6 +177,7 @@ describe("findingsToSarifResult", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/first",
+        defaultConfiguration: { level: "error" },
       },
     ]);
   });
@@ -194,6 +228,10 @@ describe("findingsToSarifResult", () => {
 });
 
 describe("buildMultiRunSarif rule dedup", () => {
+  test("throws on zero runs instead of emitting invalid SARIF", () => {
+    expect(() => buildMultiRunSarif([])).toThrow("at least one run");
+  });
+
   test("no-url then url in a run still sets helpUri", () => {
     const sarif = buildMultiRunSarif([
       {
@@ -205,6 +243,7 @@ describe("buildMultiRunSarif rule dedup", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/rule/1",
+        defaultConfiguration: { level: "error" },
       },
     ]);
   });
@@ -220,6 +259,7 @@ describe("buildMultiRunSarif rule dedup", () => {
       {
         id: "betterleaks:generic-api-key",
         helpUri: "https://example.com/rule/1",
+        defaultConfiguration: { level: "error" },
       },
     ]);
   });

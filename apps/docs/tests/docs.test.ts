@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderPage, rewriteContent } from "../scripts/build.ts";
 import { normalizeBase, pagePath, pages } from "../src/pages.ts";
 import { searchPages } from "../src/search.ts";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 describe("native documentation", () => {
@@ -208,11 +208,12 @@ describe("scan documentation", () => {
     // Inputs reach the shell only via env:, never interpolated into run:.
     expect(action).toContain("INPUT_KIND:");
     expect(action).toContain('"$INPUT_KIND"');
-    const scanScript = action
-      .slice(action.indexOf("run: |"))
-      .split("\n")
-      .slice(1)
-      .join("\n");
+    // Parse the action as YAML so per-step assertions below are scoped to
+    // the step they claim to pin, not file-wide substrings.
+    const parsed = Bun.YAML.parse(action) as Record<string, any>;
+    const steps = parsed.runs.steps as Array<Record<string, any>>;
+    const scanStep = steps.find((step) => step.id === "scan")!;
+    const scanScript = scanStep.run as string;
     expect(scanScript).not.toContain("${{");
     // The action bundle is installed with scripts disabled, its own CLI is
     // invoked by path, binaries download by default, and base is fetched.
@@ -240,6 +241,73 @@ describe("scan documentation", () => {
     expect(action).toContain("FETCH_HEAD");
     expect(action).toContain('"origin/$base_branch^{commit}"');
     expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
+    // Marketplace description (<125 chars) and per-input defaults.
+    expect(parsed.description).toBe(
+      "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning.",
+    );
+    expect((parsed.description as string).length).toBeLessThan(125);
+    expect(parsed.inputs["upload-sarif"].default).toBe("true");
+    expect(parsed.inputs.annotate.default).toBe("true");
+    expect(parsed.inputs["fail-on-findings"].default).toBe("true");
+    expect(parsed.inputs["download-binaries"].default).toBe("true");
+    // Scan step: annotate passthrough and exit-code capture, scoped to its script.
+    expect(scanStep.env.INPUT_ANNOTATE).toContain("inputs.annotate");
+    expect(scanScript).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
+    expect(scanScript).toContain("args+=(--annotate)");
+    expect(scanScript).toContain("status=$?");
+    expect(scanScript).toContain(
+      'echo "exit-code=$status" >> "$GITHUB_OUTPUT"',
+    );
+    // Stale SARIF is removed before the CLI runs (two-invocation guard).
+    const rmIndex = scanScript.indexOf(
+      'rm -f "$GITHUB_WORKSPACE/revet-results.sarif"',
+    );
+    expect(rmIndex).toBeGreaterThan(-1);
+    expect(rmIndex).toBeLessThan(scanScript.indexOf("cli.ts"));
+    // Upload step: warn-and-continue, guarded, per-kind category.
+    const uploadStep = steps.find((step) => step.id === "upload")!;
+    expect(uploadStep.uses).toStartWith(
+      "github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6",
+    );
+    expect(uploadStep["continue-on-error"]).toBe(true);
+    expect(uploadStep.with.sarif_file).toBe("revet-results.sarif");
+    expect(uploadStep.with.category).toBe(
+      "bun-revet-scanner-${{ inputs.kind }}",
+    );
+    expect(uploadStep.if).toContain("inputs.upload-sarif == 'true'");
+    expect(uploadStep.if).toContain("inputs.format != 'json'");
+    expect(uploadStep.if).toContain("hashFiles('revet-results.sarif') != ''");
+    // Warning is gated on the upload outcome specifically, and is the
+    // step that names the permission the consumer must grant.
+    const warnStep = steps.find((step) =>
+      String(step.if ?? "").includes("steps.upload.outcome == 'failure'"),
+    )!;
+    expect(warnStep.run).toContain("security-events: write");
+    // Deferred fail: runs under always() after upload, on any scan failure.
+    const failStep = steps.find((step) => step.id === "fail")!;
+    expect(failStep.if).toContain("always()");
+    expect(failStep.if).toContain("steps.scan.outputs.exit-code != ''");
+    expect(failStep.if).toContain("steps.scan.outputs.exit-code != '0'");
+    expect(failStep.run).toContain("exit 1");
+    expect(steps.indexOf(failStep)).toBeGreaterThan(steps.indexOf(uploadStep));
+  });
+
+  test("no docs page still claims SARIF upload is left to the workflow", () => {
+    const docsDir = join(__dirname, "../content");
+    for (const entry of readdirSync(docsDir, { recursive: true })) {
+      if (!String(entry).endsWith(".md")) continue;
+      const doc = readFileSync(join(docsDir, String(entry)), "utf8");
+      expect(doc).not.toContain("left to your workflow");
+    }
+    // The action paragraph is also copied into both READMEs; guard them too.
+    for (const readme of [
+      join(__dirname, "../../../README.md"),
+      join(__dirname, "../../security-scanner/README.md"),
+    ]) {
+      expect(readFileSync(readme, "utf8")).not.toContain(
+        "left to your workflow",
+      );
+    }
   });
 
   test("action output claims are qualified by format", () => {
