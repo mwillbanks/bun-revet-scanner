@@ -1,0 +1,26 @@
+.github/workflows/ci.yml
+  h_0d88d2d82561a7 52-70
+CHANGELOG.md
+  h_0d88d2d82561a7 9-12
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 10-13
+apps/docs/content/troubleshooting.md
+  h_0d88d2d82561a7 23-24
+apps/security-scanner/src/code-adapters/opengrep.ts
+  h_0d88d2d82561a7 1,20-24,26
+apps/security-scanner/src/code-adapters/shared.ts
+  h_0d88d2d82561a7 18-21,29,144,150
+apps/security-scanner/tests/binaries.integration.test.ts
+  h_0d88d2d82561a7 2-4,7-8,13-14,52-54,63-82,85,92-93,97-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3db7e795b4ccb146a5a116cde2b01805b09d29bdc34b8b63b9b7c22159f7cae",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
