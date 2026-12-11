@@ -1,0 +1,30 @@
+action.yml
+  h_0d88d2d82561a7 128
+apps/docs/content/policy.md
+  h_0d88d2d82561a7 38
+apps/docs/content/privacy.md
+  h_0d88d2d82561a7 11
+apps/docs/tests/docs.test.ts
+  h_0d88d2d82561a7 5,211-216,244-259,262,266,268-283,285-301
+apps/security-scanner/src/github-annotations.ts
+  h_0d88d2d82561a7 1-2,4-10,24,33
+apps/security-scanner/src/sarif.ts
+  h_0d88d2d82561a7 3-11,98-101
+apps/security-scanner/tests/cli-scan.test.ts
+  h_0d88d2d82561a7 137-140
+apps/security-scanner/tests/github-annotations.test.ts
+  h_0d88d2d82561a7 3,5,19-43,45,50,52,56,58-60,64-69,79,81,88
+apps/security-scanner/tests/sarif.test.ts
+  h_0d88d2d82561a7 231-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a99539990a28c2968f159db2c86621b8f4bbc2eba1a5731c226b1283c7e05af",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
