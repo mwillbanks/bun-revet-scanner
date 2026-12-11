@@ -8,7 +8,7 @@ Public vulnerability services receive only eligible public npm coordinates: pack
 
 ## Secret and code scanning
 
-Secret and code scans run locally. The scanned files, and any findings, stay on your machine unless you publish the output yourself (for example by uploading the SARIF from CI). The one network exception is `--download-binaries` (and the GitHub Action, which requests it by default): that fetches the pinned `betterleaks`/`opengrep` release for your platform from its upstream release URL after verifying the pinned SHA-256 checksum. No repository content is sent in that request. Without `--download-binaries`, a `betterleaks` or `opengrep` binary already on `PATH` (or an already-downloaded verified cache entry) is used instead.
+Secret and code scans run locally. The scanned files stay on your machine. Findings stay local too, unless you publish the output — as the GitHub Action does by default (`upload-sarif: "true"` uploads SARIF to code scanning; set the input to `"false"` to keep results local). The one network exception is `--download-binaries` (and the GitHub Action, which requests it by default): that fetches the pinned `betterleaks`/`opengrep` release for your platform from its upstream release URL after verifying the pinned SHA-256 checksum. No repository content is sent in that request. Without `--download-binaries`, a `betterleaks` or `opengrep` binary already on `PATH` (or an already-downloaded verified cache entry) is used instead.
 
 ## Local data
 

@@ -228,6 +228,10 @@ describe("findingsToSarifResult", () => {
 });
 
 describe("buildMultiRunSarif rule dedup", () => {
+  test("throws on zero runs instead of emitting invalid SARIF", () => {
+    expect(() => buildMultiRunSarif([])).toThrow("at least one run");
+  });
+
   test("no-url then url in a run still sets helpUri", () => {
     const sarif = buildMultiRunSarif([
       {

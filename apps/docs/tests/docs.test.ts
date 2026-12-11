@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderPage, rewriteContent } from "../scripts/build.ts";
 import { normalizeBase, pagePath, pages } from "../src/pages.ts";
 import { searchPages } from "../src/search.ts";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 describe("native documentation", () => {
@@ -208,9 +208,12 @@ describe("scan documentation", () => {
     // Inputs reach the shell only via env:, never interpolated into run:.
     expect(action).toContain("INPUT_KIND:");
     expect(action).toContain('"$INPUT_KIND"');
-    const scanScript = action
-      .slice(action.indexOf("run: |"))
-      .split("\n      shell: bash")[0]!;
+    // Parse the action as YAML so per-step assertions below are scoped to
+    // the step they claim to pin, not file-wide substrings.
+    const parsed = Bun.YAML.parse(action) as Record<string, any>;
+    const steps = parsed.runs.steps as Array<Record<string, any>>;
+    const scanStep = steps.find((step) => step.id === "scan")!;
+    const scanScript = scanStep.run as string;
     expect(scanScript).not.toContain("${{");
     // The action bundle is installed with scripts disabled, its own CLI is
     // invoked by path, binaries download by default, and base is fetched.
@@ -238,42 +241,64 @@ describe("scan documentation", () => {
     expect(action).toContain("FETCH_HEAD");
     expect(action).toContain('"origin/$base_branch^{commit}"');
     expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
-    // Marketplace description (<125 chars), SARIF upload and annotations.
-    expect(action).toContain(
-      'description: "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning."',
+    // Marketplace description (<125 chars) and per-input defaults.
+    expect(parsed.description).toBe(
+      "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning.",
     );
-    expect(action).toContain("upload-sarif:");
-    expect(action).toContain("annotate:");
-    expect(action.match(/default: "true"/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(action).toContain("INPUT_ANNOTATE:");
-    expect(action).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
-    expect(action).toContain("args+=(--annotate)");
-    expect(action).toContain("id: scan");
-    expect(action).toContain("status=$?");
-    expect(action).toContain('echo "exit-code=$status" >> "$GITHUB_OUTPUT"');
+    expect((parsed.description as string).length).toBeLessThan(125);
+    expect(parsed.inputs["upload-sarif"].default).toBe("true");
+    expect(parsed.inputs.annotate.default).toBe("true");
+    expect(parsed.inputs["fail-on-findings"].default).toBe("true");
+    expect(parsed.inputs["download-binaries"].default).toBe("true");
+    // Scan step: annotate passthrough and exit-code capture, scoped to its script.
+    expect(scanStep.env.INPUT_ANNOTATE).toContain("inputs.annotate");
+    expect(scanScript).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
+    expect(scanScript).toContain("args+=(--annotate)");
+    expect(scanScript).toContain("status=$?");
+    expect(scanScript).toContain(
+      'echo "exit-code=$status" >> "$GITHUB_OUTPUT"',
+    );
     // Stale SARIF is removed before the CLI runs (two-invocation guard).
-    const rmIndex = action.indexOf(
+    const rmIndex = scanScript.indexOf(
       'rm -f "$GITHUB_WORKSPACE/revet-results.sarif"',
     );
     expect(rmIndex).toBeGreaterThan(-1);
-    expect(rmIndex).toBeLessThan(
-      action.indexOf('"$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts"'),
-    );
+    expect(rmIndex).toBeLessThan(scanScript.indexOf("cli.ts"));
     // Upload step: warn-and-continue, guarded, per-kind category.
-    expect(action).toContain("id: upload");
-    expect(action).toContain("uses: github/codeql-action/upload-sarif@v3");
-    expect(action).toContain("continue-on-error: true");
-    expect(action).toContain("sarif_file: revet-results.sarif");
-    expect(action).toContain("category: bun-revet-scanner-${{ inputs.kind }}");
-    expect(action).toContain("inputs.upload-sarif == 'true'");
-    expect(action).toContain("inputs.format != 'json'");
-    expect(action).toContain("hashFiles('revet-results.sarif') != ''");
-    expect(action).toContain("steps.upload.outcome == 'failure'");
+    const uploadStep = steps.find((step) => step.id === "upload")!;
+    expect(uploadStep.uses).toBe("github/codeql-action/upload-sarif@v3");
+    expect(uploadStep["continue-on-error"]).toBe(true);
+    expect(uploadStep.with.sarif_file).toBe("revet-results.sarif");
+    expect(uploadStep.with.category).toBe(
+      "bun-revet-scanner-${{ inputs.kind }}",
+    );
+    expect(uploadStep.if).toContain("inputs.upload-sarif == 'true'");
+    expect(uploadStep.if).toContain("inputs.format != 'json'");
+    expect(uploadStep.if).toContain("hashFiles('revet-results.sarif') != ''");
+    // Warning is gated on the upload outcome specifically.
+    expect(
+      steps.some((step) =>
+        String(step.if ?? "").includes("steps.upload.outcome == 'failure'"),
+      ),
+    ).toBe(true);
     expect(action).toContain("security-events: write");
-    // Deferred fail: fatal findings fail the job even if upload ran/failed.
-    expect(action).toContain("always()");
-    expect(action).toContain("steps.scan.outputs.exit-code != ''");
-    expect(action).toContain("steps.scan.outputs.exit-code != '0'");
+    // Deferred fail: runs under always() after upload, on any scan failure.
+    const failStep = steps.find((step) =>
+      String(step.if ?? "").includes("always()"),
+    )!;
+    expect(failStep.if).toContain("steps.scan.outputs.exit-code != ''");
+    expect(failStep.if).toContain("steps.scan.outputs.exit-code != '0'");
+    expect(failStep.run).toContain("exit 1");
+    expect(steps.indexOf(failStep)).toBeGreaterThan(steps.indexOf(uploadStep));
+  });
+
+  test("no docs page still claims SARIF upload is left to the workflow", () => {
+    const docsDir = join(__dirname, "../content");
+    for (const entry of readdirSync(docsDir, { recursive: true })) {
+      if (!String(entry).endsWith(".md")) continue;
+      const doc = readFileSync(join(docsDir, String(entry)), "utf8");
+      expect(doc).not.toContain("left to your workflow");
+    }
   });
 
   test("action output claims are qualified by format", () => {

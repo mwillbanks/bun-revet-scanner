@@ -134,7 +134,10 @@ describe("scan subcommand", () => {
     expect(parsed.runs?.[0]?.results).toEqual([]);
   });
 
-  test("--annotate parses, emits no annotations for a clean scan, and keeps stdout pure", async () => {
+  // Findings-level annotation formatting/stderr routing is pinned in
+  // github-annotations.test.ts; here the flag only needs to parse on a
+  // clean scan without polluting stdout (incl. the JSON document).
+  test("--annotate parses on a clean scan and keeps stdout pure", async () => {
     const root = project();
     const { code, stdout } = await captureConsole(() =>
       main(["scan", "--kind", "secrets", "--files", "", "--annotate"], root),

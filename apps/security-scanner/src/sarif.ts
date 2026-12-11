@@ -1,13 +1,14 @@
 import type { CodeScanFinding, CodeSeverity } from "./code-adapter.ts";
 
-const SARIF_LEVELS: Record<CodeSeverity, "error" | "warning" | "note"> = {
-  malware: "error",
-  critical: "error",
-  high: "error",
-  medium: "warning",
-  low: "note",
-  unknown: "note",
-};
+export const SARIF_LEVELS: Record<CodeSeverity, "error" | "warning" | "note"> =
+  {
+    malware: "error",
+    critical: "error",
+    high: "error",
+    medium: "warning",
+    low: "note",
+    unknown: "note",
+  };
 
 const LEVEL_RANK: Record<"error" | "warning" | "note", number> = {
   note: 0,
@@ -94,6 +95,10 @@ export function buildMultiRunSarif(
     findings: CodeScanFinding[];
   }>,
 ): Record<string, unknown> {
+  // SARIF 2.1.0 requires at least one run; fail fast instead of emitting
+  // a schema-invalid document a consumer's upload would reject.
+  if (runs.length === 0)
+    throw new Error("buildMultiRunSarif requires at least one run");
   return {
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",

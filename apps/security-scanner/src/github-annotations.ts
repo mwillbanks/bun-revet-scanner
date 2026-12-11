@@ -1,12 +1,13 @@
-import type { CodeScanFinding, CodeSeverity } from "./code-adapter.ts";
+import type { CodeScanFinding } from "./code-adapter.ts";
+import { SARIF_LEVELS } from "./sarif.ts";
 
-const LEVELS: Record<CodeSeverity, "error" | "warning" | "notice"> = {
-  malware: "error",
-  critical: "error",
-  high: "error",
-  medium: "warning",
-  low: "notice",
-  unknown: "notice",
+const COMMAND_LEVELS: Record<
+  (typeof SARIF_LEVELS)[keyof typeof SARIF_LEVELS],
+  "error" | "warning" | "notice"
+> = {
+  error: "error",
+  warning: "warning",
+  note: "notice",
 };
 
 function escapeMessage(value: string): string {
@@ -20,7 +21,7 @@ function escapeProperty(value: string): string {
   return escapeMessage(value).replaceAll(":", "%3A").replaceAll(",", "%2C");
 }
 
-export function formatGithubAnnotation(finding: CodeScanFinding): string {
+function formatGithubAnnotation(finding: CodeScanFinding): string {
   const properties = [`file=${escapeProperty(finding.file)}`];
   if (finding.line !== undefined) properties.push(`line=${finding.line}`);
   if (finding.column !== undefined) properties.push(`col=${finding.column}`);
@@ -29,7 +30,7 @@ export function formatGithubAnnotation(finding: CodeScanFinding): string {
   if (finding.endColumn !== undefined)
     properties.push(`endColumn=${finding.endColumn}`);
   properties.push(`title=${escapeProperty(finding.ruleId)}`);
-  const level = LEVELS[finding.severity ?? "unknown"];
+  const level = COMMAND_LEVELS[SARIF_LEVELS[finding.severity ?? "unknown"]];
   return `::${level} ${properties.join(",")}::${escapeMessage(finding.description)}`;
 }
 

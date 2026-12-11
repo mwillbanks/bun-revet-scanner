@@ -125,6 +125,6 @@ runs:
     - name: Fail on fatal findings
       if: ${{ always() && steps.scan.outputs.exit-code != '' && steps.scan.outputs.exit-code != '0' }}
       run: |
-        echo "::error title=Scan failed::The scanner reported fatal findings."
+        echo "::error title=Scan failed::The scanner failed (fatal findings or scan error)."
         exit 1
       shell: bash
