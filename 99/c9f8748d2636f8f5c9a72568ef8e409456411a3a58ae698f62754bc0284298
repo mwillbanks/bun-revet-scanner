@@ -1,0 +1,16 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 9-17
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 10-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "99c9f8748d2636f8f5c9a72568ef8e409456411a3a58ae698f62754bc0284298",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
