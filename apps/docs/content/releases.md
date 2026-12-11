@@ -9,7 +9,7 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Bug fixes
 
-- Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log.
+- Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log. The default OpenGrep timeout is now 30 seconds to allow for slower startup.
 
 ## [0.3.0] - 2026-12-11
 

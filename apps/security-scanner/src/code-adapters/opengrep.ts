@@ -20,7 +20,9 @@ export const opengrep: CodeScanAdapter = {
     // The pinned CLI opens a log even in quiet mode. An explicit path still
     // enables debugging, while ordinary scans work with a read-only home.
     const spawn = ctxSpawn(context, "opengrep", {
-      SEMGREP_LOG_FILE: process.env.SEMGREP_LOG_FILE || devNull,
+      SEMGREP_LOG_FILE:
+        process.env.SEMGREP_LOG_FILE ||
+        (process.platform === "win32" ? "NUL" : devNull),
     });
     const options = context.options ?? {};
     const argv = ["opengrep", "scan", "--sarif", "--quiet"];

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { downloadBinary, PINNED_BINARIES } from "../src/binaries.ts";
 
@@ -90,14 +90,19 @@ describe("pinned binary downloads", () => {
       ),
     );
     const version = Bun.spawnSync([path, "--version"], {
-      env: { ...env, SEMGREP_LOG_FILE: devNull },
+      env: { ...env, SEMGREP_LOG_FILE: join(root, "version.log") },
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(version.exitCode).toBe(0);
+    const startupErrors = version.stderr.toString();
+    expect(
+      version.exitCode,
+      `OpenGrep startup failure markers: ${startupErrors.match(/PermissionError|FileNotFoundError|OSError|failed to extract|No space left|access is denied|long file name|No such file|error [0-9]+|temp directory/gi)?.join(", ") || "none"}`,
+    ).toBe(0);
     expect(version.stdout.toString().trim()).toBe(spec.version);
     expect(await downloadBinary("opengrep", options)).toBe(path);
 
+    const started = performance.now();
     const scan = Bun.spawn(
       [
         process.execPath,
@@ -116,7 +121,10 @@ describe("pinned binary downloads", () => {
       new Response(scan.stdout).text(),
       scan.exited,
     ]);
-    expect(exitCode).toBe(0);
+    expect(
+      exitCode,
+      `Revet code scan exited after ${Math.round(performance.now() - started)}ms`,
+    ).toBe(0);
     expect(JSON.parse(output)).toMatchObject({
       version: "2.1.0",
       runs: [{ tool: { driver: { name: "opengrep" } }, results: [] }],
