@@ -1,12 +1,29 @@
 {
   "name": "@mwillbanks/bun-revet-scanner",
   "version": "0.3.0",
-  "description": "Bun-native dependency screening during package installation",
+  "description": "Bun-native security scanner for install-time npm dependency checks, secret detection, and static code analysis. Run scans locally or in CI and export SARIF.",
   "type": "module",
   "license": "MIT",
   "keywords": [
+    "bun",
+    "security-scanner",
+    "dependency-scanning",
+    "software-composition-analysis",
+    "supply-chain-security",
+    "vulnerability-scanner",
+    "secret-scanning",
+    "secret-detection",
+    "code-scanning",
+    "static-analysis",
+    "sast",
+    "sarif",
+    "github-actions",
     "tanstack-intent"
   ],
+  "homepage": "https://mwillbanks.github.io/bun-revet-scanner/",
+  "bugs": {
+    "url": "https://github.com/mwillbanks/bun-revet-scanner/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mwillbanks/bun-revet-scanner.git",
