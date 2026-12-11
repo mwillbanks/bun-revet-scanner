@@ -1,0 +1,24 @@
+README.md
+  h_0d88d2d82561a7 79
+apps/docs/content/configuration.md
+  h_0d88d2d82561a7 190
+apps/docs/content/scanning/code.md
+  h_0d88d2d82561a7 66
+apps/docs/content/scanning/secrets.md
+  h_0d88d2d82561a7 65
+apps/docs/content/setup.md
+  h_0d88d2d82561a7 101
+apps/security-scanner/README.md
+  h_0d88d2d82561a7 113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a38dabb3e12e250f75d27ce4dc3561c92d413d0e62b9e8016b7842d9bef1ebf",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
