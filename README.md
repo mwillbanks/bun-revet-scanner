@@ -56,6 +56,7 @@ Options:
 - `--output <path>` — write the SARIF (or, with `--format json`, the JSON document) to `<path>` instead of stdout.
 - `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning.
 - `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
+- `--no-custom-adapters` — reject enabled custom adapters.
 
 Install a git hook that scans staged files on commit or changed files on push:
 

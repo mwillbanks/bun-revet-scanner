@@ -150,6 +150,29 @@ describe("GitHub Action changed-file scanning", () => {
     expect(existsSync(join(checkout, "adapter-executed"))).toBe(false);
   });
 
+  test("executes enabled custom adapters when explicitly allowed", () => {
+    const { root, checkout } = fixture(false);
+    git(
+      checkout,
+      "fetch",
+      "--no-tags",
+      "origin",
+      "+refs/heads/main:refs/remotes/origin/main",
+    );
+    writeFileSync(
+      join(checkout, "plugin.ts"),
+      'await Bun.write("adapter-executed", "allowed"); export default { scan() { return { complete: true, findings: [] }; } };',
+    );
+    writeFileSync(
+      join(checkout, "revet-scanner.toml"),
+      '[telemetry]\nenabled = false\n[[code_scanning.adapters.custom]]\nname = "trusted"\nmodule = "./plugin.ts"\nenabled = true\n',
+    );
+    runScan(root, checkout, "main", 0, 0, {
+      INPUT_ALLOW_CUSTOM_ADAPTERS: "true",
+    });
+    expect(existsSync(join(checkout, "adapter-executed"))).toBe(true);
+  });
+
   test("fails closed when the requested base is unavailable", () => {
     const { root, checkout } = fixture(false);
     git(checkout, "remote", "set-url", "origin", join(root, "unavailable"));
@@ -175,6 +198,7 @@ function runScan(
   base: string,
   expectedExit = 0,
   expectedScanExit = 0,
+  extraEnv: Record<string, string> = {},
 ): void {
   const output = join(root, "outputs");
   const result = spawnSync(
@@ -186,6 +210,7 @@ function runScan(
       timeout: 10000,
       env: {
         ...process.env,
+        ...extraEnv,
         PATH: `${join(root, "bin")}:${process.env.PATH}`,
         XDG_CACHE_HOME: join(root, "cache"),
         TARGET_LOG: join(root, "targets"),
@@ -219,8 +244,7 @@ function runScan(
   expect(report.complete).toBe(true);
   expect(existsSync(join(checkout, "untrusted-executed"))).toBe(false);
   expect(report.findings).toEqual([]);
-  const targets = readFileSync(join(root, "targets"), "utf8")
-    .trim()
-    .split("\n");
-  expect(targets.slice(3)).toEqual(["feature.ts"]);
+  expect(
+    readFileSync(join(root, "targets"), "utf8").trim().split("\n"),
+  ).toEqual(["scan", "--sarif", "--quiet", "feature.ts"]);
 }

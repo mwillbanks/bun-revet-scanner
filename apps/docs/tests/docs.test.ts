@@ -257,8 +257,12 @@ describe("scan documentation", () => {
     expect(parsed.inputs.annotate.default).toBe("true");
     expect(parsed.inputs["fail-on-findings"].default).toBe("true");
     expect(parsed.inputs["download-binaries"].default).toBe("true");
+    expect(parsed.inputs["allow-custom-adapters"].default).toBe("false");
     // Scan step: annotate passthrough and exit-code capture, scoped to its script.
     expect(scanStep.env.INPUT_ANNOTATE).toContain("inputs.annotate");
+    expect(scanStep.env.INPUT_ALLOW_CUSTOM_ADAPTERS).toContain(
+      "inputs.allow-custom-adapters",
+    );
     expect(scanScript).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
     expect(scanScript).toContain("args+=(--annotate)");
     expect(scanScript).toContain("status=$?");

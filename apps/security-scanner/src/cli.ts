@@ -24,6 +24,7 @@ import {
   DEFAULT_CONFIG,
   SECRET_SCAN_ADAPTERS,
   SECRET_SERVICE,
+  codeScanningConfig,
   enabledCodeAdapters,
   enabledProviders,
   findProjectRoot,
@@ -889,13 +890,13 @@ async function runScan(
   const format = ((values.format as string | undefined) ?? "both") as
     "sarif" | "json" | "both";
   const config = await loadConfig(root);
+  const customAdapters =
+    kind === "deps"
+      ? config.adapters.custom
+      : codeScanningConfig(config, kind).adapters.custom;
   if (
     values["no-custom-adapters"] &&
-    [
-      ...config.adapters.custom,
-      ...config.secret_scanning.adapters.custom,
-      ...config.code_scanning.adapters.custom,
-    ].some((adapter) => adapter.enabled)
+    customAdapters.some((adapter) => adapter.enabled)
   ) {
     console.error("Custom adapters are disabled for this scan");
     return 1;

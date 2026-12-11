@@ -108,6 +108,29 @@ describe("scan subcommand", () => {
     expect(result.code).toBe(0);
   });
 
+  test("restricted scans ignore enabled custom adapters for other kinds", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        revetScanner: {
+          adapters: {
+            custom: [
+              { name: "deps-only", module: "./absent.ts", enabled: true },
+            ],
+          },
+        },
+      }),
+    );
+    const result = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "code", "--files", "", "--no-custom-adapters"],
+        root,
+      ),
+    );
+    expect(result.code).toBe(0);
+  });
+
   test("missing --kind is a usage error", async () => {
     const root = project();
     const code = await main(["scan"], root);
