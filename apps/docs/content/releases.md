@@ -7,6 +7,27 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Features
+
+- Make the GitHub Action Marketplace-ready and useful by default: SARIF upload to code
+  scanning (`upload-sarif` input, default `"true"`, per-kind category, warn-and-continue
+  without `security-events: write`), per-finding PR annotations (`annotate` input via the
+  new `scan --annotate`), and deferred job failure so fatal findings still fail after
+  upload. SARIF rules carry `defaultConfiguration` levels, and empty scans emit valid
+  per-adapter zero-result runs instead of invalid `runs: []`.
+
+  In detail: the action description now fits the Marketplace limit. Upload runs under a
+  per-kind category (`bun-revet-scanner-code`, `bun-revet-scanner-secrets`, or
+  `bun-revet-scanner-deps`) for the `sarif`/`both` formats and needs `security-events:
+write` in the consuming workflow; when it is missing the upload warns and the job
+  continues instead of failing. Annotations emit one workflow command per finding so
+  findings are pinned to lines on pull-request checks. The scan's exit code is captured,
+  upload and annotations run first, and a final step restores the failure. Behind this,
+  `scan --annotate` writes GitHub workflow commands to stderr so stdout stays a pure
+  SARIF/JSON payload, and an empty scan (for example no changed files) emits its
+  zero-result runs with the same tool identity as a real scan, so uploading clears stale
+  alerts for that category.
+
 ## [0.2.0] - 2026-12-10
 
 ### Features

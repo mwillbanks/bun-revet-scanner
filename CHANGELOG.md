@@ -6,6 +6,15 @@ than the entries below.
 
 ## [Unreleased]
 
+### Features
+
+- Make the GitHub Action Marketplace-ready and useful by default: SARIF upload to code
+  scanning (`upload-sarif` input, default `"true"`,
+  per-kind category, warn-and-continue without `security-events: write`), per-finding PR
+  annotations (`annotate` input via the new `scan --annotate`), and deferred job failure so
+  fatal findings still fail after upload. SARIF rules carry `defaultConfiguration` levels,
+  and empty scans emit valid per-adapter zero-result runs instead of invalid `runs: []`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Features
