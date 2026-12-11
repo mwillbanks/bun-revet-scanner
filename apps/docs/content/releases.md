@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-11
+
 ### Bug fixes
 
 - Fix `deps` scans on hoisted monorepos: `loadPackages` now derives each package's name
