@@ -88,7 +88,7 @@ bun run bun-revet-scanner hook install --kind secrets --mode pre-push
 
 ## GitHub Action
 
-A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve `main`, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), checks out full history when `base` is set (depth 1 otherwise) and fetches/unshallows the `base` ref/history in the scan step when needed so a shallow checkout can resolve the merge-base with `main`, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0
@@ -98,7 +98,7 @@ with:
   format: sarif
 ```
 
-By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail). For the Marketplace release, set Primary category Code Scanning Ready and secondary category Security.
+By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
 
 ## Bun safeguards
 
@@ -116,3 +116,9 @@ Use Bun's `trustedDependencies` for permitted lifecycle scripts. These installer
 Use `--color=auto`, `--color=always`, or `--color=never`. Automatic color honors terminal detection and `NO_COLOR`. Use `--help` and `--version` for command details.
 
 See [policy and CI](policy.md) before enabling the hook in automated installations.
+
+### Trusted custom adapters
+
+The GitHub Action rejects enabled custom adapters by default, before it imports adapter modules.
+Set `allow-custom-adapters: "true"` only when you trust the repository configuration and its adapter modules.
+The CLI provides `--no-custom-adapters` for the same restriction in other CI workflows.

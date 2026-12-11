@@ -56,6 +56,7 @@ Options:
 - `--output <path>` — write the SARIF (or, with `--format json`, the JSON document) to `<path>` instead of stdout.
 - `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning.
 - `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
+- `--no-custom-adapters` — reject enabled custom adapters.
 
 Install a git hook that scans staged files on commit or changed files on push:
 
@@ -75,7 +76,7 @@ with:
   format: sarif
 ```
 
-The action fetches the `base` ref when it is set so shallow checkouts can resolve it, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`. By default (`upload-sarif: "true"`), it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail). For the Marketplace release, set Primary category Code Scanning Ready and secondary category Security.
+The action checks out full history when `base` is set (depth 1 otherwise) and fetches/unshallows the `base` ref in the scan step when needed, so changed-files mode can resolve the merge-base from a shallow checkout; it writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`. By default (`upload-sarif: "true"`), it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
 
 ## Configure
 

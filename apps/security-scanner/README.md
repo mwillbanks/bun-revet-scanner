@@ -56,6 +56,7 @@ Options:
 - `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
 - `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning; it is a no-op for `--kind deps`.
 - `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
+- `--no-custom-adapters` — reject enabled custom adapters.
 
 `--format json` emits a single valid JSON document containing the findings and scan metadata; `--output` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
 
@@ -98,7 +99,7 @@ The pre-commit hook scans the staged content (via `--staged`, so it sees exactly
 
 ## GitHub Action
 
-A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so shallow checkouts can resolve it, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), checks out full history when `base` is set (depth 1 otherwise) and unshallows/fetches the `base` ref in the scan step when needed, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0
@@ -109,4 +110,4 @@ with:
   fail-on-findings: "true"
 ```
 
-By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail). For the Marketplace release, set Primary category Code Scanning Ready and secondary category Security.
+By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail). The Action rejects enabled custom adapters by default and `allow-custom-adapters: "true"` opts in for trusted repository configs.

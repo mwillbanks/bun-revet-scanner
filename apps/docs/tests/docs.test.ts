@@ -227,19 +227,25 @@ describe("scan documentation", () => {
     expect(action).toContain("args+=(--download-binaries)");
     expect(action).toContain("git fetch");
     // A single refspec fetch populates the origin/<branch> remote-tracking
-    // ref; the removed --unshallow/branch/depth fetch chain is gone.
+    // ref. A guarded --unshallow fetch of the same refspec runs first when
+    // the checkout is still shallow, so the merge-base resolves; the old
+    // --depth=1000000 fetch chain stays gone.
     expect(action).toContain(
       'git fetch --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"',
     );
-    expect(action).not.toContain("--unshallow");
+    expect(action).toContain(
+      'git fetch --unshallow --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"',
+    );
+    expect(scanScript).toContain("--is-shallow-repository");
     expect(action).not.toContain("--depth=1000000");
-    expect(action.match(/git fetch/g)).toHaveLength(1);
+    expect(action.match(/git fetch/g)).toHaveLength(2);
+    // Changed-files mode checks out full history; full scans stay depth 1.
+    expect(action).toContain("fetch-depth: ${{ inputs.base == '' && 1 || 0 }}");
     // Full refs are normalized before fetching (refs/heads/main -> main),
-    // FETCH_HEAD/origin/<branch> are accepted after the fetch, and the
+    // Remote-tracking branches resolve before a fetch, and the
     // download flag is skipped for alternative/custom-only configs.
     expect(action).toContain('base_branch="${INPUT_BASE#refs/heads/}"');
     expect(action).not.toContain("+refs/heads/$INPUT_BASE");
-    expect(action).toContain("FETCH_HEAD");
     expect(action).toContain('"origin/$base_branch^{commit}"');
     expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
     // Marketplace description (<125 chars) and per-input defaults.
@@ -251,8 +257,12 @@ describe("scan documentation", () => {
     expect(parsed.inputs.annotate.default).toBe("true");
     expect(parsed.inputs["fail-on-findings"].default).toBe("true");
     expect(parsed.inputs["download-binaries"].default).toBe("true");
+    expect(parsed.inputs["allow-custom-adapters"].default).toBe("false");
     // Scan step: annotate passthrough and exit-code capture, scoped to its script.
     expect(scanStep.env.INPUT_ANNOTATE).toContain("inputs.annotate");
+    expect(scanStep.env.INPUT_ALLOW_CUSTOM_ADAPTERS).toContain(
+      "inputs.allow-custom-adapters",
+    );
     expect(scanScript).toContain('if [ "$INPUT_ANNOTATE" = "true" ]; then');
     expect(scanScript).toContain("args+=(--annotate)");
     expect(scanScript).toContain("status=$?");

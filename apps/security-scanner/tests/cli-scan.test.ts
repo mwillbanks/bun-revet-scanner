@@ -49,6 +49,88 @@ afterEach(() => {
 });
 
 describe("scan subcommand", () => {
+  for (const section of ["deps", "secrets", "code"] as const) {
+    test(`restricted scans reject enabled ${section} custom adapters before importing them`, async () => {
+      const root = project();
+      const marker = join(root, "adapter-executed");
+      writeFileSync(
+        join(root, "plugin.ts"),
+        `await Bun.write(${JSON.stringify(marker)}, "bad"); export default { scan() { throw new Error("untrusted"); } };`,
+      );
+      const adapters = {
+        custom: [{ name: "untrusted", module: "./plugin.ts", enabled: true }],
+      };
+      const revetScanner =
+        section === "deps"
+          ? { adapters }
+          : {
+              [section === "secrets" ? "secret_scanning" : "code_scanning"]: {
+                adapters,
+              },
+            };
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ revetScanner }),
+      );
+      const result = await captureConsole(() =>
+        main(["scan", "--kind", section, "--no-custom-adapters"], root),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "Custom adapters are disabled for this scan",
+      );
+      expect(existsSync(marker)).toBe(false);
+    });
+  }
+
+  test("restricted scans accept disabled custom adapters", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        revetScanner: {
+          code_scanning: {
+            adapters: {
+              custom: [
+                { name: "inactive", module: "./absent.ts", enabled: false },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    const result = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "code", "--files", "", "--no-custom-adapters"],
+        root,
+      ),
+    );
+    expect(result.code).toBe(0);
+  });
+
+  test("restricted scans ignore enabled custom adapters for other kinds", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        revetScanner: {
+          adapters: {
+            custom: [
+              { name: "deps-only", module: "./absent.ts", enabled: true },
+            ],
+          },
+        },
+      }),
+    );
+    const result = await captureConsole(() =>
+      main(
+        ["scan", "--kind", "code", "--files", "", "--no-custom-adapters"],
+        root,
+      ),
+    );
+    expect(result.code).toBe(0);
+  });
+
   test("missing --kind is a usage error", async () => {
     const root = project();
     const code = await main(["scan"], root);
