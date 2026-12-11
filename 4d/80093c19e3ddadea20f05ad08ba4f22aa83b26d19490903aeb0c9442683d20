@@ -1,0 +1,42 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 18-20
+README.md
+  h_0d88d2d82561a7 84
+apps/docs/content/configuration.md
+  h_0d88d2d82561a7 16,20,28
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 20-22,24-26
+apps/docs/content/scanning/dependencies.md
+  h_0d88d2d82561a7 27
+apps/security-scanner/skills/configure-revet/SKILL.md
+  h_0d88d2d82561a7 19-21
+apps/security-scanner/skills/configure-revet/references/configuration.md
+  h_0d88d2d82561a7 16-25
+apps/security-scanner/skills/troubleshoot-revet/SKILL.md
+  h_0d88d2d82561a7 18-19
+apps/security-scanner/skills/troubleshoot-revet/references/troubleshooting.md
+  h_0d88d2d82561a7 7-9
+apps/security-scanner/src/cli.ts
+  h_0d88d2d82561a7 526-530,533,595,598
+apps/security-scanner/src/config.ts
+  h_0d88d2d82561a7 1,116-126,131,133
+apps/security-scanner/src/coordinator.ts
+  h_0d88d2d82561a7 224-226
+apps/security-scanner/src/ignores.ts
+  h_0d88d2d82561a7 21-28,33-41
+apps/security-scanner/tests/cli-scan.integration.test.ts
+  h_0d88d2d82561a7 9,311-345
+apps/security-scanner/tests/ignores.test.ts
+  h_0d88d2d82561a7 4-9,16-20,180-186,190-193,266-304,574-585
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4d80093c19e3ddadea20f05ad08ba4f22aa83b26d19490903aeb0c9442683d20",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

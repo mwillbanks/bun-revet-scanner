@@ -1,0 +1,30 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 11-14
+apps/docs/content/plugins.md
+  h_0d88d2d82561a7 97
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 12-15
+apps/docs/content/scanning/code.md
+  h_0d88d2d82561a7 34
+apps/docs/content/troubleshooting.md
+  h_0d88d2d82561a7 23-24
+apps/security-scanner/src/code-adapters/opengrep.ts
+  h_0d88d2d82561a7 1,20-26,28
+apps/security-scanner/src/code-adapters/shared.ts
+  h_0d88d2d82561a7 18-21,29,144,150
+apps/security-scanner/src/config.ts
+  h_0d88d2d82561a7 185
+apps/security-scanner/tests/binaries.integration.test.ts
+  h_0d88d2d82561a7 2,4,7-8,13-14,52-54,63-82,85,92-93,97-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "332b9129102042c81332a98aa573bed07454f44f78dd2cd6a6c2d706c52ea826",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

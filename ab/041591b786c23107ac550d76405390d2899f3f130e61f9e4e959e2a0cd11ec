@@ -1,0 +1,32 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 9-12
+README.md
+  h_0d88d2d82561a7 1,3,12-16
+apps/docs/content/index.md
+  h_0d88d2d82561a7 3,25-34
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 10-15
+apps/docs/scripts/build.ts
+  h_0d88d2d82561a7 3-9,14-98,152,157,174,183,234-235,241-245,268,285,289-297,300-309
+apps/docs/src/pages.ts
+  h_0d88d2d82561a7 1-33,37-38,45-46,53-54,61-62,69-70,77-78,85-86,90-97,101-102,109-110,117-118,125-126,130
+apps/docs/tests/build.integration.test.ts
+  h_0d88d2d82561a7 7,25-79
+apps/docs/tests/docs.test.ts
+  h_0d88d2d82561a7 51,60,70,101-103,109-111,117
+apps/security-scanner/README.md
+  h_0d88d2d82561a7 3-7
+apps/security-scanner/package.json
+  h_0d88d2d82561a7 4,8-20,23-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ab041591b786c23107ac550d76405390d2899f3f130e61f9e4e959e2a0cd11ec",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
