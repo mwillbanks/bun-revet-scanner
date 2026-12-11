@@ -182,7 +182,7 @@ export const DEFAULT_CONFIG: ScannerConfig = {
     adapters: {
       opengrep: {
         enabled: true,
-        timeout_ms: 10000,
+        timeout_ms: 30000,
         batch_size: 100,
         retries: 0,
       },

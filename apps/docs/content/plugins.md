@@ -94,7 +94,7 @@ Only opengrep ships a built-in implementation today; `semgrep`, `bearer`, and `c
 ## Choosing timeouts
 
 - Dependency providers: `timeout_ms` may be at most 5000 ms, and each provider also runs inside the shared scan budget (`global_timeout_ms`, five seconds by default), so the effective deadline is whichever expires first. A custom provider defaults to 2000 ms. Keep individual timeouts inside the global budget so fallback stages still have time to run.
-- Secret/code adapters: `timeout_ms` ranges up to 60000 ms, defaulting to 10000 ms for built-ins and 2000 ms for custom entries. The timeout is hard: the scan races the adapter against expiry, aborts its signal, and treats it as failed even if the adapter ignores cancellation.
+- Secret/code adapters: `timeout_ms` ranges up to 60000 ms, defaulting to 30000 ms for OpenGrep, 10000 ms for other built-ins, and 2000 ms for custom entries. The timeout is hard: the scan races the adapter against expiry, aborts its signal, and treats it as failed even if the adapter ignores cancellation.
 
 ## Failure and coverage semantics
 
