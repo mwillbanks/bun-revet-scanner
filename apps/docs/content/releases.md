@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Features
 
 - Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI. See [installed-scanner setup](setup.md#use-the-installed-scanner) for checkout, install, and CLI compatibility requirements.
