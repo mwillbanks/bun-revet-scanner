@@ -20,6 +20,8 @@ Read the sanitized coverage diagnostic. Check network access, TLS 1.3 support, a
 
 Secret scans need `betterleaks` and code scans need `opengrep`. Without one, that adapter fails and the scan reports incomplete coverage (non-zero exit) rather than a clean pass. Either put the tool on `PATH`, or pass `--download-binaries` to fetch the pinned, checksum-verified build into the binary cache (see [cache](cache.md)). On a platform with no pinned spec, downloading is unavailable and `PATH` is the only option. A stale or corrupt cached binary is detected by checksum verification, discarded, and re-downloaded once when downloads are requested.
 
+For a restricted home directory, set `XDG_CACHE_HOME` to a writable cache location for the downloaded tools and OpenGrep's runtime cache. OpenGrep file logging is off by default in Revet. Set `SEMGREP_LOG_FILE` to a writable path when you need its debug log.
+
 ## An alternative adapter is enabled but nothing runs
 
 `kingfisher`, `trufflehog`, `semgrep`, `bearer`, and `codex-security` are recognized in configuration but have no built-in implementation today; only `betterleaks` and `opengrep` load. Enabling an alternative makes that runner fail to load, so the scan is incomplete unless another enabled adapter satisfies the policy — it never produces findings and is never a silent clean result. Disable the alternative (or add a [custom adapter](plugins.md) under the same name's replacement), and check the sanitized diagnostic naming the failed adapter.

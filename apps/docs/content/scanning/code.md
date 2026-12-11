@@ -31,7 +31,7 @@ policy = { mode = "fallback-tree", tree = [{ id = "primary", adapters = ["opengr
 
 [code_scanning.adapters.opengrep]
 enabled = true
-timeout_ms = 10000
+timeout_ms = 30000
 ```
 
 The default policy fails the scan on malware, critical, and high findings. `--fail-on-findings` (the default) and `--no-fail-on-findings` control whether fatal findings fail the command; an incomplete scan always fails.

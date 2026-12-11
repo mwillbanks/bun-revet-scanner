@@ -15,7 +15,10 @@ function resolveBinary(tool: string): string {
   );
 }
 
-function defaultSpawnFor(tool: string) {
+function defaultSpawnFor(
+  tool: string,
+  env?: Record<string, string | undefined>,
+) {
   return async (
     argv: string[],
     input: { cwd?: string; signal?: AbortSignal },
@@ -23,6 +26,7 @@ function defaultSpawnFor(tool: string) {
     const resolved = [resolveBinary(tool), ...argv.slice(1)];
     const proc = Bun.spawn(resolved, {
       ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
+      ...(env ? { env: { ...process.env, ...env } } : {}),
       stdout: "pipe",
       stderr: "pipe",
       ...(input.signal ? { signal: input.signal } : {}),
@@ -137,10 +141,11 @@ export function parseSarif(
 export function ctxSpawn(
   context: CodeScanContext,
   tool: string,
+  env?: Record<string, string | undefined>,
 ): (
   argv: string[],
   input: { cwd?: string; signal?: AbortSignal },
 ) => Promise<{ stdout: string; stderr: string; exitCode: number }> {
   if (context.spawn) return context.spawn;
-  return defaultSpawnFor(tool);
+  return defaultSpawnFor(tool, env);
 }

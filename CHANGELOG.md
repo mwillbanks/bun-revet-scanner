@@ -8,6 +8,10 @@ than the entries below.
 
 ## [0.3.1] - 2026-12-11
 
+### Bug fixes
+
+- Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log.
+
 ### Improvements
 
 - Improve project discovery with docs search and social metadata, an updated npm listing, and a shared README and social preview image.
