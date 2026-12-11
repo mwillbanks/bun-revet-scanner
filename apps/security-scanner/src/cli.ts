@@ -37,6 +37,7 @@ import {
   resolveChangedFiles,
   scanCode,
   scanDeps,
+  zeroResultRuns,
   type CodeScanKind,
 } from "./code-scan.ts";
 import { downloadBinary } from "./binaries.ts";
@@ -960,12 +961,7 @@ async function runScan(
       // whole-repo scan or scan nothing while claiming coverage).
       result = {
         findings: [],
-        sarif: buildMultiRunSarif([
-          {
-            tool: { name: manifest.name, version: manifest.version },
-            findings: [],
-          },
-        ]),
+        sarif: buildMultiRunSarif(zeroResultRuns(config, kind as CodeScanKind)),
         complete: true,
         failOnFindings: false,
       };

@@ -266,7 +266,9 @@ describe("scan documentation", () => {
     expect(rmIndex).toBeLessThan(scanScript.indexOf("cli.ts"));
     // Upload step: warn-and-continue, guarded, per-kind category.
     const uploadStep = steps.find((step) => step.id === "upload")!;
-    expect(uploadStep.uses).toBe("github/codeql-action/upload-sarif@v3");
+    expect(uploadStep.uses).toStartWith(
+      "github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6",
+    );
     expect(uploadStep["continue-on-error"]).toBe(true);
     expect(uploadStep.with.sarif_file).toBe("revet-results.sarif");
     expect(uploadStep.with.category).toBe(
@@ -275,17 +277,15 @@ describe("scan documentation", () => {
     expect(uploadStep.if).toContain("inputs.upload-sarif == 'true'");
     expect(uploadStep.if).toContain("inputs.format != 'json'");
     expect(uploadStep.if).toContain("hashFiles('revet-results.sarif') != ''");
-    // Warning is gated on the upload outcome specifically.
-    expect(
-      steps.some((step) =>
-        String(step.if ?? "").includes("steps.upload.outcome == 'failure'"),
-      ),
-    ).toBe(true);
-    expect(action).toContain("security-events: write");
-    // Deferred fail: runs under always() after upload, on any scan failure.
-    const failStep = steps.find((step) =>
-      String(step.if ?? "").includes("always()"),
+    // Warning is gated on the upload outcome specifically, and is the
+    // step that names the permission the consumer must grant.
+    const warnStep = steps.find((step) =>
+      String(step.if ?? "").includes("steps.upload.outcome == 'failure'"),
     )!;
+    expect(warnStep.run).toContain("security-events: write");
+    // Deferred fail: runs under always() after upload, on any scan failure.
+    const failStep = steps.find((step) => step.id === "fail")!;
+    expect(failStep.if).toContain("always()");
     expect(failStep.if).toContain("steps.scan.outputs.exit-code != ''");
     expect(failStep.if).toContain("steps.scan.outputs.exit-code != '0'");
     expect(failStep.run).toContain("exit 1");
@@ -298,6 +298,15 @@ describe("scan documentation", () => {
       if (!String(entry).endsWith(".md")) continue;
       const doc = readFileSync(join(docsDir, String(entry)), "utf8");
       expect(doc).not.toContain("left to your workflow");
+    }
+    // The action paragraph is also copied into both READMEs; guard them too.
+    for (const readme of [
+      join(__dirname, "../../../README.md"),
+      join(__dirname, "../../security-scanner/README.md"),
+    ]) {
+      expect(readFileSync(readme, "utf8")).not.toContain(
+        "left to your workflow",
+      );
     }
   });
 

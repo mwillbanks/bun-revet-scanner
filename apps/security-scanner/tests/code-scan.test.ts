@@ -101,6 +101,23 @@ describe("resolveChangedFiles", () => {
 });
 
 describe("scanCode", () => {
+  test("throws a configuration error when no adapters are enabled for the kind", async () => {
+    // parseConfig rejects a policy tree referencing disabled adapters, so
+    // build the all-disabled state by mutating a parsed default config —
+    // the state programmatic callers (e.g. hooks) could still construct.
+    const config = parseConfig({});
+    for (const adapter of Object.values(config.secret_scanning.adapters)) {
+      if (!Array.isArray(adapter)) adapter.enabled = false;
+    }
+    await expect(
+      scanCode(
+        "secrets",
+        { repoRoot: "/repo", signal: new AbortController().signal },
+        config,
+      ),
+    ).rejects.toThrow("No enabled secrets adapters in configuration");
+  });
+
   test("fallback-tree: secondary runs when the primary stage fails", async () => {
     const calls: string[] = [];
     const config = makeConfig();
@@ -587,6 +604,7 @@ describe("scanCode", () => {
     const sarif = result.sarif as Record<string, any>;
     expect(sarif.runs[0].tool.driver.rules).toEqual([
       {
+        defaultConfiguration: { level: "error" },
         id: "generic-api-key",
         helpUri: "https://example.com/rule/1",
       },

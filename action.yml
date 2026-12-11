@@ -111,7 +111,7 @@ runs:
     - name: Upload SARIF to code scanning
       id: upload
       if: ${{ inputs.upload-sarif == 'true' && inputs.format != 'json' && hashFiles('revet-results.sarif') != '' }}
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
       continue-on-error: true
       with:
         sarif_file: revet-results.sarif
@@ -123,6 +123,7 @@ runs:
       shell: bash
 
     - name: Fail on fatal findings
+      id: fail
       if: ${{ always() && steps.scan.outputs.exit-code != '' && steps.scan.outputs.exit-code != '0' }}
       run: |
         echo "::error title=Scan failed::The scanner failed (fatal findings or scan error)."
