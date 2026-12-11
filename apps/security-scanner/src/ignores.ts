@@ -18,19 +18,27 @@ export function normalizePath(path: string): string {
 
 export function pathMatchesGlob(pattern: string, file: string): boolean {
   const target = normalizePath(file);
-  const glob = new Bun.Glob(normalizePath(pattern));
-  if (glob.match(target)) return true;
-  // A slash-less pattern such as "*.test.ts" names a basename at any depth.
-  if (!pattern.includes("/") && !pattern.includes("\\"))
-    return glob.match(target.slice(target.lastIndexOf("/") + 1));
-  return false;
+  const normalizedPattern = normalizePath(pattern);
+  // A slash-less pattern such as "*.test.ts" names a basename at any
+  // depth; encode that in the Bun.Glob pattern instead of matching by
+  // hand. "**/*.test.ts" also matches a top-level "*.test.ts" file.
+  const effectivePattern = normalizedPattern.includes("/")
+    ? normalizedPattern
+    : `**/${normalizedPattern}`;
+  return new Bun.Glob(effectivePattern).match(target);
 }
 
 function versionMatches(constraint: string, version: string): boolean {
   if (constraint === version) return true;
-  // Only range-shaped constraints go to the semver matcher; an invalid
-  // range there matches everything, so plain words stay exact-only.
-  if (!/^[0-9^~><=\s|*-]/.test(constraint)) return false;
+  // Bun 1.4.5's Bun.semver.satisfies returns true for invalid ranges and
+  // exposes no validRange() (only satisfies/order), so an invalid range
+  // would match every version. Probe with native satisfies: invalid
+  // ranges (like true wildcards) satisfy every version. A match-all
+  // constraint is only a range when it is wildcard-shaped.
+  const matchesAll =
+    Bun.semver.satisfies("0.0.0", constraint) &&
+    Bun.semver.satisfies("999.999.999", constraint);
+  if (matchesAll && !/^[0-9^~><=\s|*xXv.-]+$/i.test(constraint)) return false;
   return Bun.semver.satisfies(version, constraint);
 }
 

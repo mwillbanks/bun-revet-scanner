@@ -1,14 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import type { BatchResult, Finding, WorkerRequest } from "../src/adapter.ts";
 import { formatOutput, scanCode, scanDeps } from "../src/code-scan.ts";
-import { parseConfig } from "../src/config.ts";
+import {
+  MAX_VERIFICATION_WORKERS,
+  MAX_WORKERS,
+  parseConfig,
+  resolveDefaultWorkers,
+} from "../src/config.ts";
 import {
   filterDependencyIgnores,
   scanPackages,
   type Clock,
 } from "../src/coordinator.ts";
 import type { BatchRunner } from "../src/runner.ts";
-import { filterCodeFindings, isPathExcluded } from "../src/ignores.ts";
+import {
+  filterCodeFindings,
+  isPathExcluded,
+  pathMatchesGlob,
+} from "../src/ignores.ts";
 
 const pkg = {
   name: "lodash",
@@ -168,12 +177,20 @@ describe("secret and code ignore configuration", () => {
 });
 
 describe("timeout and worker limits", () => {
-  test("defaults keep the historical run shape with a separate verification budget", () => {
+  test("worker defaults derive from host parallelism (injected values)", () => {
+    expect(resolveDefaultWorkers(7)).toBe(7);
+    expect(resolveDefaultWorkers(1)).toBe(1);
+    expect(resolveDefaultWorkers(0)).toBe(1);
+    expect(resolveDefaultWorkers(Number.NaN)).toBe(1);
+    expect(resolveDefaultWorkers(9999, MAX_WORKERS)).toBe(MAX_WORKERS);
+    expect(resolveDefaultWorkers(9999)).toBe(MAX_VERIFICATION_WORKERS);
     const config = parseConfig();
     expect(config.global_timeout_ms).toBe(5000);
-    expect(config.max_workers).toBe(4);
     expect(config.verification_timeout_ms).toBe(60000);
-    expect(config.verification_workers).toBe(16);
+    expect(config.verification_workers).toBe(resolveDefaultWorkers());
+    expect(config.max_workers).toBe(
+      resolveDefaultWorkers(undefined, MAX_WORKERS),
+    );
   });
 
   test("accepts minutes-scale timeouts and wider worker pools", () => {
@@ -244,6 +261,45 @@ describe("dependency ignore filtering", () => {
     );
     expect(packageOnly.findings).toEqual([]);
     expect(packageOnly.suppressed).toHaveLength(1);
+  });
+
+  test("invalid semver ranges stay exact-only instead of matching every version", () => {
+    for (const version of ["foo", "latest", "not-a-range", ">=foo"]) {
+      const result = filterDependencyIgnores(
+        [findingFor()],
+        parseConfig({
+          dependency_ignores: [
+            { package: "lodash", version, reason: "Not a range." },
+          ],
+        }).dependency_ignores,
+      );
+      expect(result.findings).toHaveLength(1);
+      expect(result.suppressed).toEqual([]);
+    }
+    for (const version of ["*", ">=0.0.0", "^4.0.0", "4.x"]) {
+      const result = filterDependencyIgnores(
+        [findingFor()],
+        parseConfig({
+          dependency_ignores: [
+            { package: "lodash", version, reason: "Range." },
+          ],
+        }).dependency_ignores,
+      );
+      expect(result.suppressed).toHaveLength(1);
+    }
+    const exactWord = filterDependencyIgnores(
+      [
+        findingFor({
+          package: { name: "lodash", version: "latest" },
+        }),
+      ],
+      parseConfig({
+        dependency_ignores: [
+          { package: "lodash", version: "latest", reason: "Exact." },
+        ],
+      }).dependency_ignores,
+    );
+    expect(exactWord.suppressed).toHaveLength(1);
   });
 
   test("scanPackages filters before severity decisions and reports suppressed findings", async () => {
@@ -513,6 +569,18 @@ describe("code and secret ignore filtering", () => {
       { loadAdapter: loader([codeFinding("src/a.ts")], seen) },
     );
     expect(seen).toEqual([["src/a.ts"]]);
+  });
+
+  test("slash-less Bun.Glob patterns match basenames at any depth", () => {
+    // Regression guard for the basename-via-pattern-construction rule:
+    // a slash-less pattern must match nested and top-level files, while
+    // a slashed pattern must stay anchored.
+    expect(pathMatchesGlob("*.test.ts", "a/b/c.test.ts")).toBe(true);
+    expect(pathMatchesGlob("*.test.ts", "c.test.ts")).toBe(true);
+    expect(pathMatchesGlob("*.test.ts", "a/b/c.ts")).toBe(false);
+    expect(pathMatchesGlob("src/*.test.ts", "a/src/c.test.ts")).toBe(false);
+    expect(pathMatchesGlob("src/*.test.ts", "src/c.test.ts")).toBe(true);
+    expect(pathMatchesGlob("**/*.test.ts", "a/b/c.test.ts")).toBe(true);
   });
 
   test("excluding every input file completes without running adapters", async () => {

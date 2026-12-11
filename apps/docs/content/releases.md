@@ -17,11 +17,13 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
   count in the JSON output.
 
 - Raise timeout and worker limits (global and per-provider timeouts to ten minutes,
-  `max_workers` to 64) and give package verification its own budget
-  (`verification_timeout_ms`, default 60s; `verification_workers`, default 16) so
+  `max_workers` validation maximum 64) and give package verification its own budget
+  (`verification_timeout_ms`, default 60s; `verification_workers` and `max_workers`
+  both default to the number of logical CPUs, capped at their validation maxima) so
   registry checks no longer consume the provider deadline on large lockfiles.
-  Existing defaults for `global_timeout_ms` (5s) and `max_workers` (4) are unchanged;
-  provider time now starts after verification instead of sharing its clock.
+  The `global_timeout_ms` default (5s) is unchanged; provider time now starts
+  after verification instead of sharing its clock, and the two worker pools run
+  sequentially so both defaults can track host parallelism.
 
 ## [0.3.1] - 2026-12-11
 

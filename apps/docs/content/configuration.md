@@ -13,11 +13,11 @@ Settings resolve in this order, lowest to highest:
 
 Named settings merge across layers; arrays replace. Only six environment variables are supported — `REVET_SCANNER_FAIL_MODE`, `REVET_SCANNER_GLOBAL_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_WORKERS`, `REVET_SCANNER_CACHE_TTL_SECONDS`, and `REVET_SCANNER_MAX_WORKERS` — and any other `REVET_SCANNER_*` variable stops startup as an unknown override. Invalid configuration stops startup; it is not a provider outage.
 
-The initializer accepts command flags for initialization only. They do not become hidden overrides for later installs.
+The initializer accepts command flags for initialization only. They do not become hidden overrides for later installs. Interactive `init` requires both stdin and stdout to be TTYs; in a pipe or other non-terminal run it fails without prompting or writing files. Preview with `init --dry-run` or edit `revet-scanner.toml` directly.
 
 ## Dependency policy
 
-The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. Provider requests, retries, and fallback stages share the global deadline (five seconds by default, up to ten minutes). Package verification runs before the providers on its own budget — `verification_timeout_ms` (60 seconds by default) and `verification_workers` (16 by default) — so registry checks never consume provider time. Raise the global deadline and provider `timeout_ms` values for large lockfiles. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
+The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. Provider requests, retries, and fallback stages share the global deadline (five seconds by default, up to ten minutes). Package verification runs before the providers on its own budget — `verification_timeout_ms` (60 seconds by default) and `verification_workers` (defaults to the number of logical CPUs) — so registry checks never consume provider time. `max_workers` also defaults to the number of logical CPUs. Both defaults are capped by their validation maxima (`verification_workers` at 128, `max_workers` at 64). Verification finishes before any provider request starts, so the two pools never run at the same time. Raise the global deadline and provider `timeout_ms` values for large lockfiles. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
 
 Setup writes your selected adapter flags and policy as active TOML settings. To define an explicit fallback tree, list all stages you want to use because the array replaces the default tree. When no explicit tree is given and the default first-stage adapter is disabled, the tree is rebuilt from the enabled adapters (the first as primary, the rest as a fallback stage).
 
@@ -25,9 +25,8 @@ Setup writes your selected adapter flags and policy as active TOML settings. To 
 fail_mode = "open"
 global_timeout_ms = 5000
 verification_timeout_ms = 60000
-verification_workers = 16
+# verification_workers and max_workers default to the number of logical CPUs
 cache_ttl_seconds = 21600
-max_workers = 4
 
 [policy]
 mode = "fallback-tree"

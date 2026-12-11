@@ -523,11 +523,14 @@ export function createSetupTerminal(
   };
 }
 
+export const INIT_TTY_ERROR =
+  "bun-revet-scanner init requires an interactive terminal: both stdin " +
+  "and stdout must be TTYs. Run init in a terminal, preview with " +
+  "'bun-revet-scanner init --dry-run', or edit revet-scanner.toml directly.";
+
 function openInteractiveTerminal(): Terminal {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error(
-      "Apply setup in an interactive terminal, or use --dry-run to preview it.",
-    );
+    throw new Error(INIT_TTY_ERROR);
   }
   return createSetupTerminal(process.stdin, process.stdout);
 }
@@ -589,9 +592,10 @@ export async function main(
       colorize(text, mode, process.stdout.isTTY === true, Bun.env.NO_COLOR),
     );
   const directory = root ?? (await findProjectRoot());
-  const current = await loadConfig(directory, {});
+  // Fail before any prompt or file work when there is no terminal.
   const terminal = values["dry-run"] ? undefined : openTerminal();
   try {
+    const current = await loadConfig(directory, {});
     const selection = await chooseSetup(current, terminal);
     const token =
       terminal && selection.adapters.includes("socket")

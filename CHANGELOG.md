@@ -15,8 +15,9 @@ than the entries below.
   before severity, failure, and SARIF decisions and are reported with their reason and
   count in the JSON output.
 - Raise timeout and worker limits (global and per-provider timeouts to ten minutes,
-  `max_workers` to 64) and give package verification its own budget
-  (`verification_timeout_ms`, default 60s; `verification_workers`, default 16) so
+  `max_workers` validation maximum 64) and give package verification its own budget
+  (`verification_timeout_ms`, default 60s; `verification_workers` and `max_workers`
+  both default to the number of logical CPUs, capped at their validation maxima) so
   registry checks no longer consume the provider deadline on large lockfiles.
 
 ## [0.3.1] - 2026-12-11

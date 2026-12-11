@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -304,6 +305,41 @@ describe("installHook / uninstallHook (git-backed)", () => {
     const root = project();
     expect(() => uninstallHook(root, "secrets", "pre-commit")).toThrow(/git/i);
     expect(existsSync(join(root, ".git"))).toBe(false);
+  });
+});
+
+describe("init in a non-TTY spawned process", () => {
+  test("piped stdin/stdout fails fast, names init, and writes nothing", async () => {
+    const root = project();
+    writeFileSync(join(root, "package.json"), '{"name":"fixture"}\n');
+    const sentinel = "# keep me\n";
+    writeFileSync(join(root, "revet-scanner.toml"), sentinel);
+    const cliPath = join(import.meta.dir, "../src/cli.ts");
+    const proc = Bun.spawn([process.execPath, cliPath, "init"], {
+      cwd: root,
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    proc.stdin.end();
+    const [stderr, exitCode] = await Promise.all([
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("bun-revet-scanner init");
+    expect(stderr).toContain("interactive terminal");
+    expect(stderr).toContain("stdin");
+    expect(stderr).toContain("stdout");
+    expect(stderr).toContain("init --dry-run");
+    expect(stderr).toContain("revet-scanner.toml");
+    expect(readFileSync(join(root, "revet-scanner.toml"), "utf8")).toBe(
+      sentinel,
+    );
+    expect(readdirSync(root).sort()).toEqual([
+      "package.json",
+      "revet-scanner.toml",
+    ]);
   });
 });
 

@@ -221,7 +221,9 @@ export async function scanPackages(
   const pendingVerification = [...candidates];
   // Verification (one registry HEAD per package) runs on its own budget so
   // it cannot consume the provider deadline; the provider deadline starts
-  // only after verification settles.
+  // only after verification settles. The two worker pools therefore run
+  // sequentially, never concurrently, so both may default to host
+  // parallelism without oversubscribing the machine.
   const verifyStop = new AbortController();
   const cancelVerifyDeadline = clock.schedule(
     () => verifyStop.abort(),

@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { dirname, relative, resolve } from "node:path";
 import { SEVERITIES, type Severity } from "./adapter.ts";
 
@@ -112,13 +113,24 @@ export const BUILTIN_PROVIDERS = ["socket", "osv", "npm"] as const;
 export const MAX_TIMEOUT_MS = 600000;
 export const MAX_WORKERS = 64;
 export const MAX_VERIFICATION_WORKERS = 128;
+// Worker defaults track host parallelism instead of fixed counts. The
+// validation maxima still cap the defaults (and explicit settings) so a
+// many-core host cannot exceed the documented pool limits.
+export function resolveDefaultWorkers(
+  parallelism: number = availableParallelism(),
+  cap: number = MAX_VERIFICATION_WORKERS,
+): number {
+  const value = Math.trunc(parallelism);
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.min(value, cap);
+}
 export const DEFAULT_CONFIG: ScannerConfig = {
   fail_mode: "open",
   global_timeout_ms: 5000,
   verification_timeout_ms: 60000,
-  verification_workers: 16,
+  verification_workers: resolveDefaultWorkers(),
   cache_ttl_seconds: 21600,
-  max_workers: 4,
+  max_workers: resolveDefaultWorkers(availableParallelism(), MAX_WORKERS),
   dependency_ignores: [],
   policy: {
     mode: "fallback-tree",
