@@ -17,6 +17,11 @@ import {
   type ScanDependencies,
 } from "./coordinator.ts";
 import { findingsToSarifResult } from "./sarif.ts";
+import {
+  filterCodeFindings,
+  isPathExcluded,
+  type SuppressedCodeFinding,
+} from "./ignores.ts";
 
 export type CodeScanKind = "secrets" | "code";
 
@@ -25,6 +30,8 @@ export interface CodeScanOutput {
   sarif: unknown;
   complete: boolean;
   failOnFindings: boolean;
+  suppressedFindings: Array<CodeScanFinding & { reason: string }>;
+  excludedFiles: string[];
 }
 
 export interface ScanDeps {
@@ -155,6 +162,29 @@ export async function scanCode(
   const diagnostic = deps.diagnostic ?? (() => {});
   const loadAdapter = deps.loadAdapter ?? loadCodeAdapter;
   const enabled = requireEnabledAdapters(config, kind);
+  const excludePaths = kindConfig.exclude_paths ?? [];
+  const findingIgnores = kindConfig.ignores ?? [];
+  const scanFiles = input.files?.filter(
+    (file) => !isPathExcluded(file, excludePaths, findingIgnores),
+  );
+  const excludedFiles = input.files
+    ? input.files.filter((file) =>
+        isPathExcluded(file, excludePaths, findingIgnores),
+      )
+    : [];
+  if (input.files !== undefined && scanFiles!.length === 0) {
+    // Everything the caller selected is excluded: a clean no-op. Adapters
+    // must not receive an empty list (they would scan the whole repo).
+    return {
+      findings: [],
+      sarif: buildMultiRunSarif(zeroResultRuns(config, kind)),
+      complete: true,
+      failOnFindings: false,
+      suppressedFindings: [],
+      excludedFiles,
+    };
+  }
+  const suppressedFindings: SuppressedCodeFinding[] = [];
   interface Runner {
     name: string;
     adapter?: CodeScanAdapter;
@@ -224,7 +254,7 @@ export async function scanCode(
       const scanPromise = runner.adapter.scan(
         {
           repoRoot: input.repoRoot,
-          ...(input.files ? { files: input.files } : {}),
+          ...(scanFiles ? { files: scanFiles } : {}),
           signal: abort.signal,
           ...(input.spawn ? { spawn: input.spawn } : {}),
         },
@@ -235,7 +265,13 @@ export async function scanCode(
         abort.signal,
       );
       const result = await Promise.race([scanPromise, timeoutPromise]);
-      perAdapterFindings.set(name, result.findings);
+      const filtered = filterCodeFindings(
+        result.findings,
+        excludePaths,
+        findingIgnores,
+      );
+      suppressedFindings.push(...filtered.suppressed);
+      perAdapterFindings.set(name, filtered.findings);
       return result.complete;
     } catch (error) {
       diagnostic(
@@ -293,6 +329,8 @@ export async function scanCode(
     sarif,
     complete: satisfied,
     failOnFindings,
+    suppressedFindings,
+    excludedFiles,
   };
 }
 
@@ -332,6 +370,9 @@ export function formatOutput(
       complete: result.complete,
       failOnFindings: result.failOnFindings ?? false,
       findings: result.findings,
+      suppressedFindings: result.suppressedFindings ?? [],
+      suppressedCount: result.suppressedFindings?.length ?? 0,
+      excludedFiles: result.excludedFiles ?? [],
       tools: [...new Set(result.findings.map((f) => f.tool))],
     },
     null,
@@ -403,11 +444,25 @@ export async function scanDeps(
   deps: ScanDependencies = {},
 ): Promise<DepsScanOutput> {
   const diagnostics: string[] = [];
+  const suppressed: SuppressedCodeFinding[] = [];
   const advisories = await scanPackages(input.packages, config, {
     ...deps,
     diagnostic: (message: string) => {
       diagnostics.push(message);
       deps.diagnostic?.(message);
+    },
+    onSuppressedFindings: (items) => {
+      for (const item of items)
+        suppressed.push({
+          tool: "deps",
+          ruleId: item.finding.id,
+          ...(item.finding.severity ? { severity: item.finding.severity } : {}),
+          file: item.finding.package.name,
+          description: item.finding.description,
+          ...(item.finding.url ? { url: item.finding.url } : {}),
+          reason: item.reason,
+        });
+      deps.onSuppressedFindings?.(items);
     },
   });
   const coverageFailure = advisories.some((advisory) =>
@@ -438,5 +493,12 @@ export async function scanDeps(
     !diagnostics.some((message) =>
       message.includes("required provider coverage"),
     );
-  return { findings, sarif, complete, failOnFindings };
+  return {
+    findings,
+    sarif,
+    complete,
+    failOnFindings,
+    suppressedFindings: suppressed,
+    excludedFiles: [],
+  };
 }

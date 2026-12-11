@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { dirname, relative, resolve } from "node:path";
 import { SEVERITIES, type Severity } from "./adapter.ts";
 
@@ -26,8 +27,21 @@ export interface PolicyConfig {
   warn_severities: Severity[];
   tree: Stage[];
 }
+export interface DependencyIgnore {
+  package: string;
+  id?: string;
+  version?: string;
+  reason: string;
+}
+export interface FindingIgnore {
+  rule_id?: string;
+  path?: string;
+  reason: string;
+}
 export interface SecretScanningConfig {
   policy: PolicyConfig;
+  exclude_paths: string[];
+  ignores: FindingIgnore[];
   adapters: {
     betterleaks: ProviderConfig;
     kingfisher: ProviderConfig;
@@ -37,6 +51,8 @@ export interface SecretScanningConfig {
 }
 export interface CodeScanningConfig {
   policy: PolicyConfig;
+  exclude_paths: string[];
+  ignores: FindingIgnore[];
   adapters: {
     opengrep: ProviderConfig;
     semgrep: ProviderConfig;
@@ -60,8 +76,11 @@ export const CODE_SCAN_ADAPTERS = [
 export interface ScannerConfig {
   fail_mode: "open" | "closed";
   global_timeout_ms: number;
+  verification_timeout_ms: number;
+  verification_workers: number;
   cache_ttl_seconds: number;
   max_workers: number;
+  dependency_ignores: DependencyIgnore[];
   policy: {
     mode: "fallback-tree" | "quorum" | "all-required" | "any";
     quorum_min: number;
@@ -89,11 +108,30 @@ export interface ScannerConfig {
 export const SECRET_SERVICE = "bun-revet-scanner";
 export const BUILTIN_PROVIDERS = ["socket", "osv", "npm"] as const;
 
+// Provider and global deadlines cap at ten minutes: enough for a
+// ~1000-package lockfile scan, bounded enough to fail a stuck run.
+export const MAX_TIMEOUT_MS = 600000;
+export const MAX_WORKERS = 64;
+export const MAX_VERIFICATION_WORKERS = 128;
+// Worker defaults track host parallelism instead of fixed counts. The
+// validation maxima still cap the defaults (and explicit settings) so a
+// many-core host cannot exceed the documented pool limits.
+export function resolveDefaultWorkers(
+  parallelism: number = availableParallelism(),
+  cap: number = MAX_VERIFICATION_WORKERS,
+): number {
+  const value = Math.trunc(parallelism);
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.min(value, cap);
+}
 export const DEFAULT_CONFIG: ScannerConfig = {
   fail_mode: "open",
   global_timeout_ms: 5000,
+  verification_timeout_ms: 60000,
+  verification_workers: resolveDefaultWorkers(),
   cache_ttl_seconds: 21600,
-  max_workers: 4,
+  max_workers: resolveDefaultWorkers(availableParallelism(), MAX_WORKERS),
+  dependency_ignores: [],
   policy: {
     mode: "fallback-tree",
     quorum_min: 2,
@@ -128,6 +166,8 @@ export const DEFAULT_CONFIG: ScannerConfig = {
     headers: {},
   },
   secret_scanning: {
+    exclude_paths: [],
+    ignores: [],
     policy: {
       mode: "fallback-tree",
       quorum_min: 1,
@@ -165,6 +205,8 @@ export const DEFAULT_CONFIG: ScannerConfig = {
     },
   },
   code_scanning: {
+    exclude_paths: [],
+    ignores: [],
     policy: {
       mode: "fallback-tree",
       quorum_min: 1,
@@ -287,11 +329,58 @@ function stringArray(value: unknown, label: string): string[] {
     throw new Error(`Invalid ${label}`);
   return [...new Set(value as string[])];
 }
+function parseDependencyIgnores(value: unknown): DependencyIgnore[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value))
+    throw new Error("Invalid dependency_ignores: expected array of tables");
+  return value.map((entry) => {
+    const item = object(entry, "dependency_ignores entry");
+    keys(
+      item,
+      ["package", "id", "version", "reason"],
+      "dependency_ignores entry",
+    );
+    const ignore: DependencyIgnore = {
+      package: text(item.package, "dependency_ignores.package"),
+      reason: text(item.reason, "dependency_ignores.reason"),
+    };
+    if (item.id !== undefined)
+      ignore.id = text(item.id, "dependency_ignores.id");
+    if (item.version !== undefined)
+      ignore.version = text(item.version, "dependency_ignores.version");
+    return ignore;
+  });
+}
+function parseFindingIgnores(value: unknown, label: string): FindingIgnore[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value))
+    throw new Error(`Invalid ${label}.ignores: expected array of tables`);
+  return value.map((entry) => {
+    const item = object(entry, `${label}.ignores entry`);
+    keys(item, ["rule_id", "path", "reason"], `${label}.ignores entry`);
+    const ignore: FindingIgnore = {
+      reason: text(item.reason, `${label}.ignores.reason`),
+    };
+    if (item.rule_id !== undefined)
+      ignore.rule_id = text(item.rule_id, `${label}.ignores.rule_id`);
+    if (item.path !== undefined)
+      ignore.path = text(item.path, `${label}.ignores.path`);
+    if (ignore.rule_id === undefined && ignore.path === undefined)
+      throw new Error(`Invalid ${label}.ignores: rule_id or path is required`);
+    return ignore;
+  });
+}
+function parseExcludePaths(value: unknown, label: string): string[] {
+  if (value === undefined) return [];
+  return stringArray(value, `${label}.exclude_paths`).map((pattern) =>
+    text(pattern, `${label}.exclude_paths`),
+  );
+}
 function provider(
   value: unknown,
   {
     custom = false,
-    maxTimeoutMs = 5000,
+    maxTimeoutMs = MAX_TIMEOUT_MS,
     allowSecretKey = true,
   }: { custom?: boolean; maxTimeoutMs?: number; allowSecretKey?: boolean } = {},
 ): ProviderConfig {
@@ -318,7 +407,10 @@ function provider(
     result.secret_key = text(raw.secret_key, "adapter.secret_key");
   return result;
 }
-const KIND_PROVIDER = { maxTimeoutMs: 60000, allowSecretKey: false } as const;
+const KIND_PROVIDER = {
+  maxTimeoutMs: MAX_TIMEOUT_MS,
+  allowSecretKey: false,
+} as const;
 type ProviderOpts = NonNullable<Parameters<typeof provider>[1]>;
 function customAdapter(
   entry: unknown,
@@ -397,7 +489,7 @@ function parseKindScanning(
     defaults as unknown as Record<string, unknown>,
     object(provided ?? {}, label),
   );
-  keys(merged, ["policy", "adapters"], label);
+  keys(merged, ["policy", "adapters", "exclude_paths", "ignores"], label);
 
   const p = object(merged.policy, `${label}.policy`);
   keys(
@@ -459,6 +551,8 @@ function parseKindScanning(
   };
   const kindConfig = {
     policy,
+    exclude_paths: parseExcludePaths(merged.exclude_paths, label),
+    ignores: parseFindingIgnores(merged.ignores, label),
     adapters: { ...adapters, custom },
   };
   const names = [
@@ -562,8 +656,11 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     [
       "fail_mode",
       "global_timeout_ms",
+      "verification_timeout_ms",
+      "verification_workers",
       "cache_ttl_seconds",
       "max_workers",
+      "dependency_ignores",
       "policy",
       "adapters",
       "telemetry",
@@ -621,8 +718,20 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     global_timeout_ms: integer(
       raw.global_timeout_ms,
       1,
-      5000,
+      MAX_TIMEOUT_MS,
       "global_timeout_ms",
+    ),
+    verification_timeout_ms: integer(
+      raw.verification_timeout_ms,
+      1,
+      MAX_TIMEOUT_MS,
+      "verification_timeout_ms",
+    ),
+    verification_workers: integer(
+      raw.verification_workers,
+      1,
+      MAX_VERIFICATION_WORKERS,
+      "verification_workers",
     ),
     cache_ttl_seconds: integer(
       raw.cache_ttl_seconds,
@@ -630,7 +739,8 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
       86400,
       "cache_ttl_seconds",
     ),
-    max_workers: integer(raw.max_workers, 1, 4, "max_workers"),
+    max_workers: integer(raw.max_workers, 1, MAX_WORKERS, "max_workers"),
+    dependency_ignores: parseDependencyIgnores(raw.dependency_ignores),
     policy: {
       mode: choice(
         p.mode,
@@ -790,7 +900,13 @@ export async function loadConfig(
     const field = name.slice("REVET_SCANNER_".length).toLowerCase();
     if (field === "fail_mode") overrides[field] = value;
     else if (
-      ["global_timeout_ms", "cache_ttl_seconds", "max_workers"].includes(field)
+      [
+        "global_timeout_ms",
+        "verification_timeout_ms",
+        "verification_workers",
+        "cache_ttl_seconds",
+        "max_workers",
+      ].includes(field)
     )
       overrides[field] = Number(value);
     else throw new Error(`Unknown environment override: ${name}`);

@@ -40,7 +40,7 @@ test("reject malformed config before any worker starts", () => {
     [],
     1,
     { unknown: 1 },
-    { max_workers: 5 },
+    { max_workers: 65 },
     { cache_ttl_seconds: -1 },
     { global_timeout_ms: 0 },
     { fail_mode: "maybe" },

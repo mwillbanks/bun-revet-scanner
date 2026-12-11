@@ -233,10 +233,14 @@ describe("coverage and policy", () => {
   test("global deadline cancels pending verification without real time", async () => {
     const h = harness(async () => ({ findings: [], complete: true }));
     const gate = Promise.withResolvers<boolean>();
-    const result = scanPackages([pkg], parseConfig({ fail_mode: "closed" }), {
-      ...h.options,
-      verify: () => gate.promise,
-    });
+    const result = scanPackages(
+      [pkg],
+      parseConfig({ fail_mode: "closed", verification_timeout_ms: 5000 }),
+      {
+        ...h.options,
+        verify: () => gate.promise,
+      },
+    );
     h.clock.advance(5000);
     expect(await result).toMatchObject([{ level: "fatal" }]);
     expect(h.clock.scheduled.size).toBe(0);

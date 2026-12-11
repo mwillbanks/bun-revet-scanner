@@ -745,6 +745,9 @@ describe("formatOutput", () => {
           complete: true,
           failOnFindings: true,
           findings: baseResult.findings,
+          suppressedFindings: [],
+          suppressedCount: 0,
+          excludedFiles: [],
           tools: ["betterleaks"],
         },
         null,
@@ -775,6 +778,9 @@ describe("formatOutput", () => {
       complete: true,
       failOnFindings: false,
       findings: [],
+      suppressedFindings: [],
+      suppressedCount: 0,
+      excludedFiles: [],
       tools: [],
     });
   });
