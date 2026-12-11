@@ -1,0 +1,20 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 9-19
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 10-23
+apps/security-scanner/src/code-scan.ts
+  h_0d88d2d82561a7 420-426,431-432,434-439
+apps/security-scanner/tests/deps-scan.test.ts
+  h_0d88d2d82561a7 69-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dabb62da5dfab3b33a862b6d6b4f45574fd6cdde0497be4245fbe7cab21ad48d",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
