@@ -1,0 +1,21 @@
+apps/security-scanner/src/code-scan.ts
+  s_caf84e36c3ed8a::t_9301c768cae0e0 118-146,157
+apps/security-scanner/tests/code-scan.test.ts
+  s_caf84e36c3ed8a::t_2fb37d2f5d1253 104-120,607
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4fa7531e2aace2b7fe3916b550a36742231a67bb9679bd68b623d62704ffb648",
+  "prompts": {},
+  "sessions": {
+    "s_caf84e36c3ed8a": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "8d172e80-608f-437b-b54e-89c547559991",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+apps/security-scanner/src/sarif.ts
+  h_0d88d2d82561a7 12-17,59,65,74-79
+apps/security-scanner/tests/sarif.test.ts
+  h_0d88d2d82561a7 80-106,121,132-135,148,163,180,242,258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8632a2670223a6a7125144c679315019d5f421945f0285e6c3f541fe11df38c9",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

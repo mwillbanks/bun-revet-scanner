@@ -1,0 +1,16 @@
+action.yml
+  h_0d88d2d82561a7 2,28-35,58,65,68,102-106,109-130
+apps/docs/tests/docs.test.ts
+  h_0d88d2d82561a7 213,241-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "225d0c2436eb043472e447e08f9e2c0dfa33a6619112be751d9a6f1a5e72b8be",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

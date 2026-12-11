@@ -1,0 +1,16 @@
+apps/security-scanner/src/cli.ts
+  h_0d88d2d82561a7 961-966
+apps/security-scanner/tests/cli-scan.test.ts
+  h_0d88d2d82561a7 114-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0bc0bc9cdbd5c2b6e72244139b332727df6ef39c35e17792618b1e5498ddbea",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}

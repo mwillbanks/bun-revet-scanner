@@ -1,0 +1,20 @@
+apps/security-scanner/src/cli.ts
+  h_0d88d2d82561a7 44,384,838,1033-1034
+apps/security-scanner/src/github-annotations.ts
+  h_0d88d2d82561a7 1-40
+apps/security-scanner/tests/cli-scan.test.ts
+  h_0d88d2d82561a7 137-165
+apps/security-scanner/tests/github-annotations.test.ts
+  h_0d88d2d82561a7 1-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a8fec7b938c8f65d468058162ebe0c17a2f3712fdf30f1ee522a38279143117",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
