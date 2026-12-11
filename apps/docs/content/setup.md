@@ -100,6 +100,34 @@ with:
 
 By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
 
+### Use the installed scanner
+
+By default the action uses its bundled scanner. Set `use-installed-scanner: "true"` to select the version from your lockfile. Add `@mwillbanks/bun-revet-scanner` as a workspace-root dependency and commit the lockfile.
+
+Check out the revision you want to scan in `GITHUB_WORKSPACE`. If you set `base`, fetch enough history and make the comparison ref available. Use Bun 1.4.5 and install before calling the action. This Linux example uses full history and an empty Bun config for the install. Replace `<action-commit>` with an immutable commit that includes this input.
+
+```yaml
+steps:
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    with:
+      fetch-depth: 0
+      persist-credentials: false
+  - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+    with:
+      bun-version: "1.4.5"
+  - run: bun install --frozen-lockfile --ignore-scripts --config=/dev/null --no-env-file
+  - uses: mwillbanks/bun-revet-scanner@<action-commit>
+    with:
+      use-installed-scanner: "true"
+      base: main
+```
+
+Installed mode skips the action's checkout and dependency installation. It runs `node_modules/@mwillbanks/bun-revet-scanner/src/cli.ts` directly with the action's Bun config. Bun does not load dotenv files or auto-install dependencies for this scan. The CLI still reads `revet-scanner.toml` from the checked-out revision. The action keeps the same scan options, annotations, SARIF upload, and exit handling.
+
+Use a package version that supports the action's scan options. In particular, its `scan --help` must list `--no-custom-adapters` for the default adapter restriction. Version 0.4.1 does not support this flag. The action fails if the CLI is missing or does not support that restriction. Upgrade the installed package or use the bundled scanner. Set `allow-custom-adapters: "true"` only when you intend to run executable adapters from trusted configuration.
+
+Installed mode executes project-selected package code. Trust the dependency declarations, lockfile, and installed package and its dependencies. A frozen install with scripts disabled limits installation behavior but does not make the installed code trustworthy. Keep bundled mode for untrusted pull requests whose dependency inputs have not been reviewed. The action's Bun config governs runtime startup; it does not override the repository's scan policy.
+
 ## Bun safeguards
 
 Keep a minimum release age in `bunfig.toml`:

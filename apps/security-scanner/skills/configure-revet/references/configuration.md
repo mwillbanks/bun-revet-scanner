@@ -14,6 +14,8 @@ See the [configuration guide](https://mwillbanks.github.io/bun-revet-scanner/con
 
 `scan` writes SARIF to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive or piped runs; only in an interactive terminal does it default to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output <path>` forces a path.
 
+For GitHub Actions, use the bundled scanner for untrusted pull requests. For a trusted lockfile and installed package, see [installed-scanner setup](https://mwillbanks.github.io/bun-revet-scanner/setup/#use-the-installed-scanner). Keep custom adapters disabled unless you trust their code and intend to run them.
+
 ## Ignores, budgets, and migration
 
 All ignores live in `revet-scanner.toml` and require a human `reason`. `[[dependency_ignores]]` takes `package` plus optional advisory `id` and `version` (exact version or semver range). Per-kind `exclude_paths` globs filter input files and findings; `[[secret_scanning.ignores]]` / `[[code_scanning.ignores]]` take `rule_id` and/or `path`. Slash-less globs match basenames at any depth. Suppressed findings stay out of SARIF and failure decisions and appear with their reason in the JSON output (`suppressedFindings`, `suppressedCount`, `excludedFiles`).

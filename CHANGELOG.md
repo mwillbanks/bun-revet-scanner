@@ -6,6 +6,10 @@ than the entries below.
 
 ## [Unreleased]
 
+### Features
+
+- Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI.
+
 ### Bug fixes
 
 - Restore changed-file scans in the GitHub Action for shallow checkouts, and run the scan with the trusted scanner configuration so repository Bun preloads and enabled custom adapters cannot execute. Custom adapters are opt-in with `allow-custom-adapters: "true"`.

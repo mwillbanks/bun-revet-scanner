@@ -7,6 +7,10 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Features
+
+- Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI. See [installed-scanner setup](setup.md#use-the-installed-scanner) for checkout, install, and CLI compatibility requirements.
+
 ### Bug fixes
 
 - Restore changed-file scans in the GitHub Action for shallow checkouts, and run the scan with the trusted scanner configuration so repository Bun preloads and enabled custom adapters cannot execute. Custom adapters are opt-in with `allow-custom-adapters: "true"`.
