@@ -417,14 +417,26 @@ export async function loadPackages(repoRoot: string): Promise<ResolvedInput[]> {
     throw new Error(`Lockfile at ${path} is not valid JSON${detail}`);
   }
   const packages: ResolvedInput[] = [];
-  for (const [name, spec] of Object.entries(lock.packages ?? {})) {
+  const seen = new Set<string>();
+  // Lockfile keys are installation paths, not package identities: a nested
+  // entry appends the real name to its parent's path (`@babel/core/semver`)
+  // and an npm alias uses the alias as the key. The resolved spec in
+  // value[0] (`name@version`) carries the real identity, so split there —
+  // at the last `@`, which keeps scoped names (`@scope/name@1.2.3`) intact.
+  for (const spec of Object.values(lock.packages ?? {})) {
     const first = Array.isArray(spec)
       ? String(spec[0] ?? "")
       : String(spec ?? "");
     const at = first.lastIndexOf("@");
-    if (at < 0) continue;
+    if (at <= 0) continue;
+    const name = first.slice(0, at).trim();
     const version = first.slice(at + 1).trim();
-    if (!version || version.includes(":")) continue;
+    if (!name || !version || version.includes(":")) continue;
+    // Nested installs of the same real package@version collapse here; the
+    // coordinator also dedupes candidates by name+version.
+    const key = JSON.stringify([name, version]);
+    if (seen.has(key)) continue;
+    seen.add(key);
     const unscoped = name.slice(name.lastIndexOf("/") + 1);
     packages.push({
       name,

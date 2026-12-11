@@ -7,6 +7,20 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Fix `deps` scans on hoisted monorepos: `loadPackages` now derives each package's name
+  and version from its resolved lockfile spec (`name@version` in `packages` value[0])
+  instead of the lockfile key, which is an installation path. Nested entries
+  (`@babel/core/semver` → `semver@6.3.2`) and npm aliases (`@typescript/old` →
+  `typescript@6.0.3`) previously produced tarball URLs that 404'd, leaving those
+  packages unverified and the deps scan permanently reporting incomplete coverage.
+  Entries that resolve to the same real `name@version` are deduplicated; workspace,
+  `file:`, and `link:` entries remain excluded. In detail: scoped resolved names are
+  split at the last `@` (the coordinator's candidate dedupe by name+version is
+  unchanged), and one consumer monorepo reported 228 of 1242 lockfile entries
+  unverified — all nested or aliased — before this fix.
+
 ## [0.4.0] - 2026-12-11
 
 ### Features
