@@ -7,6 +7,10 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Fix OpenGrep scans with the pinned CLI and allow scans to run when the user's home directory cannot accept its default log.
+
 ## [0.3.0] - 2026-12-11
 
 ### Features

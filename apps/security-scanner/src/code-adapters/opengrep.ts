@@ -1,3 +1,4 @@
+import { devNull } from "node:os";
 import type {
   CodeScanAdapter,
   CodeScanContext,
@@ -16,16 +17,13 @@ export const opengrep: CodeScanAdapter = {
     context: CodeScanContext,
     signal: AbortSignal,
   ): Promise<CodeScanResult> {
-    const spawn = ctxSpawn(context, "opengrep");
+    // The pinned CLI opens a log even in quiet mode. An explicit path still
+    // enables debugging, while ordinary scans work with a read-only home.
+    const spawn = ctxSpawn(context, "opengrep", {
+      SEMGREP_LOG_FILE: process.env.SEMGREP_LOG_FILE || devNull,
+    });
     const options = context.options ?? {};
-    const argv = [
-      "opengrep",
-      "scan",
-      "--sarif",
-      "--quiet",
-      "--project-root",
-      input.repoRoot,
-    ];
+    const argv = ["opengrep", "scan", "--sarif", "--quiet"];
     const config =
       typeof options.config === "string" ? options.config : undefined;
     if (config) argv.push("--config", config);

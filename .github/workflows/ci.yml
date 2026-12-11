@@ -49,6 +49,25 @@ jobs:
             coverage/junit.xml
           if-no-files-found: error
           retention-days: 1
+  verify-pinned-binaries:
+    if: github.repository == 'mwillbanks/bun-revet-scanner'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun ci --ignore-scripts
+      - run: bun --config=./scripts/integration.bunfig.toml test --bail apps/security-scanner/tests/binaries.integration.test.ts
+        env:
+          AGENT: 1
   codecov:
     needs: verify
     if: ${{ !cancelled() && github.repository == 'mwillbanks/bun-revet-scanner' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.reports != '' }}
