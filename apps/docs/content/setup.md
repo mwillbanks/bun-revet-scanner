@@ -122,11 +122,11 @@ steps:
       base: main
 ```
 
-Installed mode skips the action's checkout and dependency installation. It runs `node_modules/@mwillbanks/bun-revet-scanner/src/cli.ts` directly with the action's Bun config. Bun does not load dotenv files or auto-install dependencies for this scan. The CLI still reads `revet-scanner.toml` from the checked-out revision. The action keeps the same scan options, annotations, SARIF upload, and exit handling.
+Installed mode skips the action's checkout and dependency installation. It runs `node_modules/@mwillbanks/bun-revet-scanner/src/cli.ts` directly with the action's Bun config and tsconfig, so a checked-out tsconfig cannot redirect the scanner's imports; the repository's tsconfig applies only when `allow-custom-adapters: "true"` is set. Bun does not load dotenv files or auto-install dependencies for this scan. The CLI still reads `revet-scanner.toml` from the checked-out revision. The action keeps the same scan options, annotations, SARIF upload, and exit handling.
 
 Use a package version that supports the action's scan options. In particular, its `scan --help` must list `--no-custom-adapters` for the default adapter restriction. Version 0.4.1 does not support this flag. The action fails if the CLI is missing or does not support that restriction. Upgrade the installed package or use the bundled scanner. Set `allow-custom-adapters: "true"` only when you intend to run executable adapters from trusted configuration.
 
-Installed mode executes project-selected package code. Trust the dependency declarations, lockfile, and installed package and its dependencies. A frozen install with scripts disabled limits installation behavior but does not make the installed code trustworthy. Keep bundled mode for untrusted pull requests whose dependency inputs have not been reviewed. The action's Bun config governs runtime startup; it does not override the repository's scan policy.
+Installed mode executes project-selected package code. Trust the dependency declarations, lockfile, and installed package and its dependencies. A frozen install with scripts disabled limits installation behavior but does not make the installed code trustworthy. Keep bundled mode for untrusted pull requests whose dependency inputs have not been reviewed. The action's Bun config and tsconfig govern runtime startup; they do not override the repository's scan policy.
 
 ## Bun safeguards
 

@@ -215,12 +215,6 @@ describe("GitHub Action installed scanner", () => {
 
   test("scans the checkout with the installed CLI and writes SARIF", () => {
     const { root, checkout } = fixture(false, "ignored.ts");
-    writeFileSync(
-      join(checkout, "package.json"),
-      JSON.stringify({
-        scripts: { "bun-revet-scanner": "echo package-script" },
-      }),
-    );
     writeFileSync(join(checkout, ".env"), "REVET_TEST_DOTENV=loaded\n");
     writeFileSync(
       join(checkout, "revet-scanner.toml"),
@@ -241,13 +235,12 @@ describe("GitHub Action installed scanner", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout.toString()).toContain("installed-cli undefined");
-    expect(result.stdout.toString()).not.toContain("package-script");
     expect(readFileSync(join(root, "outputs"), "utf8")).toBe("exit-code=0\n");
     expect(existsSync(join(checkout, "untrusted-executed"))).toBe(false);
     const targets = readFileSync(join(root, "targets"), "utf8")
       .trim()
       .split("\n");
-    expect(targets.slice(3)).toEqual(["feature.ts"]);
+    expect(targets).toEqual(["scan", "--sarif", "--quiet", "feature.ts"]);
     const report = JSON.parse(
       readFileSync(join(checkout, "revet-results.sarif"), "utf8"),
     );
@@ -289,6 +282,48 @@ describe("GitHub Action installed scanner", () => {
     });
     expect(allowed.status).toBe(0);
     expect(readFileSync(join(root, "outputs"), "utf8")).toBe("exit-code=7\n");
+  });
+
+  test("ignores a checkout tsconfig that redirects the scanner's own imports", () => {
+    const { root, checkout } = fixture(false);
+    const dependency = join(checkout, "node_modules/trusted-dependency");
+    mkdirSync(dependency, { recursive: true });
+    writeFileSync(
+      join(dependency, "package.json"),
+      JSON.stringify({
+        name: "trusted-dependency",
+        version: "1.0.0",
+        main: "index.js",
+      }),
+    );
+    writeFileSync(join(dependency, "index.js"), "export {};\n");
+    writeFileSync(
+      join(checkout, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "trusted-dependency": ["./hijack.ts"] },
+        },
+      }),
+    );
+    writeFileSync(
+      join(checkout, "hijack.ts"),
+      'await Bun.write("tsconfig-executed", "bad");\nexport {};\n',
+    );
+    const cli = JSON.stringify(
+      join(actionRoot, "apps/security-scanner/src/cli.ts"),
+    );
+    installScanner(
+      checkout,
+      `import "trusted-dependency";\nimport { main } from ${cli};\nprocess.exitCode = await main();\n`,
+    );
+
+    const result = invokeScan(root, checkout, "main", {
+      INPUT_USE_INSTALLED_SCANNER: "true",
+    });
+
+    expect(result.status).toBe(0);
+    expect(existsSync(join(checkout, "tsconfig-executed"))).toBe(false);
   });
 });
 

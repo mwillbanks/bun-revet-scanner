@@ -85,6 +85,10 @@ runs:
       run: |
         cd "$GITHUB_WORKSPACE"
         rm -f "$GITHUB_WORKSPACE/revet-results.sarif"
+        restricted=true
+        if [ "$INPUT_ALLOW_CUSTOM_ADAPTERS" = "true" ]; then
+          restricted=false
+        fi
         scanner=(bun --config="$GITHUB_ACTION_PATH/bunfig.toml")
         if [ "$INPUT_USE_INSTALLED_SCANNER" = "true" ]; then
           cli="$GITHUB_WORKSPACE/node_modules/@mwillbanks/bun-revet-scanner/src/cli.ts"
@@ -92,9 +96,15 @@ runs:
             echo "::error title=Installed scanner missing::Check out the repository, then run bun install --frozen-lockfile --ignore-scripts with a trusted Bun config before this action. Install @mwillbanks/bun-revet-scanner as a workspace-root dependency."
             exit 1
           fi
-          scanner+=(--no-install --no-env-file "$cli")
-          if [ "$INPUT_ALLOW_CUSTOM_ADAPTERS" != "true" ]; then
-            if ! scan_help="$("${scanner[@]}" scan --no-custom-adapters --help)" \
+          scanner+=(--no-install --no-env-file)
+          if [ "$restricted" = "true" ]; then
+            # A checkout tsconfig could redirect the scanner's own imports to
+            # repository code, so pin the action's neutral one.
+            scanner+=(--tsconfig-override "$GITHUB_ACTION_PATH/tsconfig.json")
+          fi
+          scanner+=("$cli")
+          if [ "$restricted" = "true" ]; then
+            if ! scan_help="$("${scanner[@]}" scan --no-custom-adapters --help 2>&1)" \
                || [[ "$scan_help" != *--no-custom-adapters* ]]; then
               echo "::error title=Installed scanner incompatible::Use a compatible @mwillbanks/bun-revet-scanner version that supports scan --no-custom-adapters. Check the CLI and its installed dependencies."
               exit 1
@@ -104,7 +114,7 @@ runs:
           scanner+=("$GITHUB_ACTION_PATH/apps/security-scanner/src/cli.ts")
         fi
         args=(scan --kind "$INPUT_KIND" --format "$INPUT_FORMAT" --output "$GITHUB_WORKSPACE/revet-results.sarif")
-        if [ "$INPUT_ALLOW_CUSTOM_ADAPTERS" != "true" ]; then
+        if [ "$restricted" = "true" ]; then
           args+=(--no-custom-adapters)
         fi
         if [ -n "$INPUT_BASE" ]; then
