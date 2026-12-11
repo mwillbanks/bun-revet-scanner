@@ -1,6 +1,10 @@
 # Bun Revet Scanner
 
-Bun Revet Scanner is three scanners in one tool, sharing one configuration, policy model, and SARIF output. Dependency scanning runs at Bun install time: by default Socket scans first, and if Socket cannot provide full coverage, OSV and npm run in parallel, either of which can satisfy fallback coverage (or configure a different fallback tree, quorum, all-required, or any-provider mode). Secret scanning (`scan --kind secrets`, `betterleaks` by default, with `kingfisher` and `trufflehog` as alternatives) and code scanning (`scan --kind code`, `opengrep` by default, with `semgrep`, `bearer`, and `codex-security` as alternatives) run from the CLI, from git hooks, or in CI via the GitHub Action, and emit SARIF (with a JSON document alongside it).
+Bun Revet Scanner checks npm dependencies during Bun installs and scans repositories for exposed secrets and code security findings. All three scanners share one configuration file, policy model, and SARIF output.
+
+Dependency scanning runs at Bun install time: by default Socket scans first, and if Socket cannot provide full coverage, OSV and npm run in parallel, either of which can satisfy fallback coverage (or configure a different fallback tree, quorum, all-required, or any-provider mode). Secret scanning (`scan --kind secrets`, `betterleaks` by default, with `kingfisher` and `trufflehog` as alternatives) and code scanning (`scan --kind code`, `opengrep` by default, with `semgrep`, `bearer`, and `codex-security` as alternatives) run from the CLI, from git hooks, or in CI via the GitHub Action, and emit SARIF (with a JSON document alongside it).
+
+[Documentation](https://mwillbanks.github.io/bun-revet-scanner/) · [npm package](https://www.npmjs.com/package/@mwillbanks/bun-revet-scanner) · [Agent documentation index](https://mwillbanks.github.io/bun-revet-scanner/llms.txt)
 
 ## Install
 
