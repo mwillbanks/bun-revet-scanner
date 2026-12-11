@@ -1,0 +1,28 @@
+CHANGELOG.md
+  h_0d88d2d82561a7 9-12
+README.md
+  h_0d88d2d82561a7 80-81
+action.yml
+  h_0d88d2d82561a7 40-43,49,65-66,68,84,88-105,154-155
+apps/docs/content/releases.md
+  h_0d88d2d82561a7 10-13
+apps/docs/content/setup.md
+  h_0d88d2d82561a7 103-130
+apps/security-scanner/README.md
+  h_0d88d2d82561a7 113-114
+apps/security-scanner/skills/configure-revet/references/configuration.md
+  h_0d88d2d82561a7 17-18
+apps/security-scanner/tests/action.integration.test.ts
+  h_0d88d2d82561a7 36-39,57-58,177-272,276-278,292,299-300,304-313,321-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be52ab008d3d765328386d1cab30f0869312327664769ddf4c6b853300fad9ce",
+  "prompts": {},
+  "humans": {
+    "h_0d88d2d82561a7": {
+      "author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
