@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Features
 
 - Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI.
