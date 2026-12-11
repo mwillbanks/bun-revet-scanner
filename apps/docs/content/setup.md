@@ -88,7 +88,7 @@ bun run bun-revet-scanner hook install --kind secrets --mode pre-push
 
 ## GitHub Action
 
-A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), fetches the `base` ref/history when `base` is set so a shallow checkout can resolve `main`, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+A reusable composite action ships in the repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), checks out full history when `base` is set (depth 1 otherwise) and fetches/unshallows the `base` ref/history in the scan step when needed so a shallow checkout can resolve the merge-base with `main`, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0

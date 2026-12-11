@@ -227,13 +227,20 @@ describe("scan documentation", () => {
     expect(action).toContain("args+=(--download-binaries)");
     expect(action).toContain("git fetch");
     // A single refspec fetch populates the origin/<branch> remote-tracking
-    // ref; the removed --unshallow/branch/depth fetch chain is gone.
+    // ref. A guarded --unshallow fetch of the same refspec runs first when
+    // the checkout is still shallow, so the merge-base resolves; the old
+    // --depth=1000000 fetch chain stays gone.
     expect(action).toContain(
       'git fetch --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"',
     );
-    expect(action).not.toContain("--unshallow");
+    expect(action).toContain(
+      'git fetch --unshallow --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"',
+    );
+    expect(scanScript).toContain("--is-shallow-repository");
     expect(action).not.toContain("--depth=1000000");
-    expect(action.match(/git fetch/g)).toHaveLength(1);
+    expect(action.match(/git fetch/g)).toHaveLength(2);
+    // Changed-files mode checks out full history; full scans stay depth 1.
+    expect(action).toContain("fetch-depth: ${{ inputs.base == '' && 1 || 0 }}");
     // Full refs are normalized before fetching (refs/heads/main -> main),
     // FETCH_HEAD/origin/<branch> are accepted after the fetch, and the
     // download flag is skipped for alternative/custom-only configs.

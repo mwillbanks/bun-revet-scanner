@@ -7,6 +7,24 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Fix the GitHub Action's changed-files mode (`base` input) from the default
+  shallow checkout: the action now checks out full history when `base` is set
+  (depth 1 otherwise) and unshallows the base branch in the scan step if the
+  checkout still arrives shallow. Previously the fetched base tip and `HEAD`
+  had disconnected grafted histories, so merge-base resolution failed with
+  `no merge base` and every `base`-mode scan errored. In detail: the action's
+  own `actions/checkout` used the default depth-1 fetch and the scan step then
+  fetched only the base branch tip, so every `base`-mode job (secrets and
+  code) errored while no-`base` scans passed. The checkout uses full history
+  (`fetch-depth: 0`) only when `base` is set, and the scan step defensively
+  runs `git fetch --unshallow` for the base branch if the repository still
+  arrives shallow (`--deepen` alone does not remove the `HEAD` graft). The
+  existing ref normalization (`refs/heads/` stripping and
+  `FETCH_HEAD`/`origin/<branch>` fallbacks) and the quoted-env-var security
+  model are unchanged.
+
 ## [0.4.1] - 2026-12-11
 
 ### Bug fixes

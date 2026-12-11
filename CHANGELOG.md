@@ -6,6 +6,15 @@ than the entries below.
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Fix the GitHub Action's changed-files mode (`base` input) from the default
+  shallow checkout: the action now checks out full history when `base` is set
+  (depth 1 otherwise) and unshallows the base branch in the scan step if the
+  checkout still arrives shallow. Previously the fetched base tip and `HEAD`
+  had disconnected grafted histories, so merge-base resolution failed with
+  `no merge base` and every `base`-mode scan errored.
+
 ## [0.4.1] - 2026-12-11
 
 ### Bug fixes

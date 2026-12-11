@@ -39,6 +39,13 @@ runs:
   steps:
     - name: Checkout
       uses: actions/checkout@v4
+      with:
+        # Changed-files mode diffs against the merge-base of base and HEAD,
+        # which a depth-1 shallow checkout cannot resolve (grafted histories
+        # have no common ancestor). Fetch full history only when base is set;
+        # full scans keep the fast depth-1 checkout. The scan step also
+        # unshallows defensively if the checkout still arrives shallow.
+        fetch-depth: ${{ inputs.base == '' && 1 || 0 }}
 
     - name: Setup Bun
       uses: oven-sh/setup-bun@v2
@@ -72,6 +79,15 @@ runs:
           # not refs/heads/refs/heads/main.
           base_branch="${INPUT_BASE#refs/heads/}"
           changed_ref="$INPUT_BASE"
+          # A shallow checkout grafts HEAD and the fetched base tip into
+          # disconnected histories, so no local merge-base exists even when
+          # the base ref resolves. Unshallow the base branch before resolving
+          # the changed ref; --deepen alone does not remove the HEAD graft.
+          # Failure is non-fatal: the plain fetch below and the scanner's own
+          # error reporting preserve the previous behavior as a fallback.
+          if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" = "true" ]; then
+            git fetch --unshallow --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch" >/dev/null 2>&1 || true
+          fi
           if ! git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1; then
             git fetch --no-tags origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch" >/dev/null 2>&1 || true
             if git rev-parse --verify --quiet "$INPUT_BASE^{commit}" >/dev/null 2>&1; then
