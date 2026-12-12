@@ -21,15 +21,25 @@ export const betterleaks: CodeScanAdapter = {
   ): Promise<CodeScanResult> {
     const spawn = ctxSpawn(context, "betterleaks");
     const targets = input.files?.length ? input.files : [input.repoRoot];
-    const argv = [
-      "betterleaks",
-      "dir",
-      "--report-format",
-      "sarif",
-      "--report-path",
-      "-",
-      ...targets,
-    ];
+    const argv = input.commitRange
+      ? [
+          "betterleaks",
+          "git",
+          "--report-format",
+          "sarif",
+          "--report-path",
+          "-",
+          `--log-opts=${input.commitRange.base}..${input.commitRange.head}`,
+        ]
+      : [
+          "betterleaks",
+          "dir",
+          "--report-format",
+          "sarif",
+          "--report-path",
+          "-",
+          ...targets,
+        ];
     let stdout = "";
     try {
       const out = await spawn(argv, { cwd: input.repoRoot, signal });

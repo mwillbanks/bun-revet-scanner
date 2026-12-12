@@ -374,14 +374,14 @@ export function colorize(
 const usage =
   "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
-  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
+  "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--commits <base> [--commits-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings]\n" +
   "       bun-revet-scanner hook install|uninstall --kind secrets|code [--mode pre-commit|pre-push]\n" +
   "       bun-revet-scanner --help | --version";
 
 const scanUsage =
-  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--files <list>|--staged]\n" +
+  "Usage: bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--commits <base> [--commits-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
   "            [--fail-on-findings|--no-fail-on-findings] [--annotate] [--no-custom-adapters]";
 
@@ -834,6 +834,8 @@ async function runScan(
         kind: { type: "string" },
         changed: { type: "string" },
         "changed-head": { type: "string" },
+        commits: { type: "string" },
+        "commits-head": { type: "string" },
         files: { type: "string" },
         staged: { type: "boolean" },
         format: { type: "string", default: "both" },
@@ -870,6 +872,12 @@ async function runScan(
   }
   const changed = values.changed as string | undefined;
   const changedHead = values["changed-head"] as string | undefined;
+  const commits = values.commits as string | undefined;
+  const commitsHead = values["commits-head"] as string | undefined;
+  if (commitsHead !== undefined && commits === undefined) {
+    console.error("--commits-head requires --commits");
+    return 2;
+  }
   if (changedHead !== undefined && changed === undefined) {
     console.error("--changed-head requires --changed");
     return 2;
@@ -877,10 +885,20 @@ async function runScan(
   const filesArg = values.files as string | undefined;
   const staged = values.staged === true;
   if (
-    (changed !== undefined && filesArg !== undefined) ||
-    (staged && (changed !== undefined || filesArg !== undefined))
+    [
+      changed !== undefined,
+      commits !== undefined,
+      filesArg !== undefined,
+      staged,
+    ].filter(Boolean).length > 1
   ) {
-    console.error("--changed, --files, and --staged are mutually exclusive");
+    console.error(
+      "--changed, --commits, --files, and --staged are mutually exclusive",
+    );
+    return 2;
+  }
+  if (commits !== undefined && kind !== "secrets") {
+    console.error("--commits only applies to the secrets kind");
     return 2;
   }
   if (staged && kind === "deps") {
@@ -894,6 +912,17 @@ async function runScan(
     kind === "deps"
       ? config.adapters.custom
       : codeScanningConfig(config, kind).adapters.custom;
+  if (
+    commits !== undefined &&
+    enabledCodeAdapters(config, "secrets").some(
+      (name) => name !== "betterleaks",
+    )
+  ) {
+    console.error(
+      "--commits requires Betterleaks as the only enabled secret adapter",
+    );
+    return 2;
+  }
   if (
     values["no-custom-adapters"] &&
     customAdapters.some((adapter) => adapter.enabled)
@@ -924,9 +953,35 @@ async function runScan(
   }
 
   let files: string[] | undefined;
+  let commitRange: { base: string; head: string } | undefined;
   let scanRoot = root;
   let stagedCleanup: (() => void) | undefined;
-  if (filesArg !== undefined) {
+  if (commits !== undefined) {
+    try {
+      const resolveCommit = async (ref: string): Promise<string> => {
+        const oid = (
+          await gitText(root, [
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            `${ref}^{commit}`,
+          ])
+        ).trim();
+        if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(oid))
+          throw new Error("Invalid commit reference");
+        return oid;
+      };
+      commitRange = {
+        base: await resolveCommit(commits),
+        head: await resolveCommit(commitsHead ?? "HEAD"),
+      };
+    } catch (error) {
+      console.error(
+        `Failed to resolve commit range: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+  } else if (filesArg !== undefined) {
     files = filesArg
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -992,6 +1047,7 @@ async function runScan(
         {
           repoRoot: scanRoot,
           ...(files ? { files } : {}),
+          ...(commitRange ? { commitRange } : {}),
           signal: new AbortController().signal,
         },
         config,

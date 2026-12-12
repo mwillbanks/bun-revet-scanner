@@ -433,6 +433,26 @@ describe("scan subcommand edge cases", () => {
     expect(code).toBe(2);
   });
 
+  test("--commits-head without --commits is a usage error", async () => {
+    const root = project();
+    expect(
+      await main(["scan", "--kind", "secrets", "--commits-head", "HEAD"], root),
+    ).toBe(2);
+  });
+
+  test("--commits only applies to secrets and excludes other selectors", async () => {
+    const root = project();
+    expect(
+      await main(["scan", "--kind", "code", "--commits", "HEAD"], root),
+    ).toBe(2);
+    expect(
+      await main(
+        ["scan", "--kind", "secrets", "--commits", "HEAD", "--files", "a.ts"],
+        root,
+      ),
+    ).toBe(2);
+  });
+
   test("--staged does not apply to the deps kind", async () => {
     const root = project();
     const code = await main(["scan", "--kind", "deps", "--staged"], root);

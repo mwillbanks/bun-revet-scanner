@@ -18,6 +18,13 @@ const source = [
   "",
 ].join("\n");
 
+test("always updates open release PRs when only docs notes change", async () => {
+  const config = await Bun.file(
+    new URL("../release-please-config.json", import.meta.url),
+  ).json();
+  expect(config["always-update"]).toBe(true);
+});
+
 describe("stampUnreleased", () => {
   test("replaces the placeholder with the dated version heading", () => {
     const stamped = stampUnreleased(source, "0.2.0", "2026-12-10");
