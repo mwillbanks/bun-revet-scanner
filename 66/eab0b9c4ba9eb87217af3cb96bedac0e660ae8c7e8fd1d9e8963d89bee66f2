@@ -1,0 +1,170 @@
+apps/docs/content/hooks.md
+  s_c9762c81404618::t_f4865f7efafbc4 45-119
+  s_c9762c81404618::t_0b7cbf62c580b4 42-44
+  s_c9762c81404618::t_55ba3e3c56a047 120-122
+  s_c9762c81404618::t_9f6308184432dc 1-41,123
+apps/docs/scripts/mdx-plugin.ts
+  s_c9762c81404618::t_a52da224eb8ddc 10-16
+  s_c9762c81404618::t_1fea8c5f33a515 1-9,17-18
+apps/docs/package.json
+  s_c9762c81404618::t_1b3190d4d39d3f 12-18
+  s_c9762c81404618::t_378f802feeea4e 19-25
+package.json
+  s_c9762c81404618::t_0f80ebdf954c05 31-32
+  s_21ecfa10cd6d61::t_79ce460d2734ad 18,35
+apps/docs/app/styles.css
+  s_c9762c81404618::t_a52da224eb8ddc 17,37-38,41-62,64-66,68-72,74-77,79,81-83,85-86,92-93,95,97-99,101-109,112-114,116-118,120-123,125-126
+  s_c9762c81404618::t_6a87374bf3625b 1-3,5-16,18-29
+apps/docs/tests/docs.test.ts
+  s_c9762c81404618::t_a52da224eb8ddc 29,31-32,34-45
+  s_c9762c81404618::t_3ec77dc0ebc771 26-28
+  s_c9762c81404618::t_a2a668100fc0ce 3,6-7,22-25,60
+apps/docs/app/home.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 5-47,50-76
+  s_c9762c81404618::t_c0ba30cd45cf7d 2-4
+  s_c9762c81404618::t_9709d7fbc71cb8 48-49
+  s_c9762c81404618::t_0762212564c570 77-79
+  s_c9762c81404618::t_7f94961f3e5b0a 1,80-83
+apps/docs/scripts/render.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 21-81
+  s_c9762c81404618::t_ad581d7381ddd6 1-20,82
+apps/docs/app/site.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 10-18,30,36-53
+  s_c9762c81404618::t_b93ff70db08aef 27-29
+  s_c9762c81404618::t_91a0c3f0c1e5ea 31-33
+  s_c9762c81404618::t_719a645f7feba2 1-9,19-26,34-35,54-56
+apps/docs/scripts/verify-build.ts
+  s_c9762c81404618::t_a52da224eb8ddc 47-50,52-56,71-75,77-81,86-90
+apps/docs/tsconfig.json
+  s_c9762c81404618::t_a52da224eb8ddc 15-24
+  s_c9762c81404618::t_448c03945bb85b 10,25
+apps/docs/app/docs-layout.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 9-22
+  s_c9762c81404618::t_5f5126bacbbaac 1-8,23-29
+apps/docs/app/article.tsx
+  s_c9762c81404618::t_f4865f7efafbc4 34-84
+  s_c9762c81404618::t_a52da224eb8ddc 12-33,87
+  s_c9762c81404618::t_1ce5b1563bf433 1-11,85-86,88
+apps/security-scanner/src/cli.ts
+  s_c9762c81404618::t_e0f17c01de0e0f 163-165,209,213-219,221-226
+  s_c9762c81404618::t_a52da224eb8ddc 613-628,631,635-686,789-793
+  s_c9762c81404618::t_01923dc58ebcb3 383-384,579-587
+apps/docs/tests/build.integration.test.ts
+  s_c9762c81404618::t_a52da224eb8ddc 18-30,33-46,50-53,56,80-83,86,88-90
+  s_c9762c81404618::t_91a0c3f0c1e5ea 59-63,77-78
+  s_c9762c81404618::t_5676ad15b03ff6 8,16-17,65-71,75-76,91
+apps/docs/scripts/build.ts
+  s_c9762c81404618::t_a52da224eb8ddc 17-81,83-84,86-94,96-104
+  s_c9762c81404618::t_ba10fce47109c7 1-4,105-108
+apps/security-scanner/tests/cli.test.ts
+  s_c9762c81404618::t_a52da224eb8ddc 80-141
+  s_c9762c81404618::t_85d7d5d431adbd 78-79,142-143
+apps/docs/app/providers.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 4-55
+  s_c9762c81404618::t_7247dc5b2f132e 1-3,56-58
+scripts/affected-tests.test.ts
+  s_c9762c81404618::t_a52da224eb8ddc 5-24
+  s_c9762c81404618::t_1207c29e617cff 1-4,25-26
+apps/docs/app/layout.tsx
+  s_c9762c81404618::t_a52da224eb8ddc 5-93
+  s_c9762c81404618::t_14059fea747063 2-4
+  s_c9762c81404618::t_59a0b3e369a5bd 94-96
+  s_c9762c81404618::t_7c8b64993899ff 1,97-103
+scripts/affected-tests.ts
+  s_c9762c81404618::t_a52da224eb8ddc 9-58
+  s_c9762c81404618::t_dc001a40a9a8e6 1-8,59-61
+.github/workflows/release.yml
+  s_21ecfa10cd6d61::t_236e4ec331e2ca 37,42,48,85,90,102,120,123,152
+.gitignore
+  s_21ecfa10cd6d61::t_8c0be16631f31e 3-4,6-7
+README.md
+  s_21ecfa10cd6d61::t_c51606e95cb7b8 29-31,55-61,81,83
+apps/docs/app/client.tsx
+  s_21ecfa10cd6d61::t_64c571c44532d6 1-4
+apps/docs/content/meta.json
+  s_21ecfa10cd6d61::t_12bc488a4db97d 1-24
+apps/docs/content/scanning/meta.json
+  s_21ecfa10cd6d61::t_1ca24058d0a9a4 1-4
+apps/docs/lib/site.ts
+  s_21ecfa10cd6d61::t_93f14ca1ce4ee2 1-6
+apps/docs/lib/source.ts
+  s_21ecfa10cd6d61::t_3e0799fba0fcda 1-12
+apps/docs/source.config.ts
+  s_21ecfa10cd6d61::t_7456fcfc0469aa 1-3
+apps/security-scanner/README.md
+  s_21ecfa10cd6d61::t_8dd2ec26cba21c 20-22,56-65,67,108,121
+bun.lock
+  s_c9762c81404618::t_ae9311364a26aa 8-10,19-32,36,53-90,93-158,165-174,179-180,245-352,355-386,391-402,405-406,413-416,419-420,423-452,455-457,463-464,469-470,473-474,487-488,493-494,497-515,521-522,525-529,535-538,543-544,553-554,557-558,561-566,581-582,585-586,591-598,603-626,631-638,643-652,661-674,679-680,685-686,689-696,701-704,707-710,713-715,725-726,733-756,763-764,767-770,773-808,811-882,893-900,905-908,913-914,919-922,931-934,945-948,951-960,965-974,977-984,987-998,1001-1002,1005-1006,1009-1012,1015-1021,1033-1035,1037,1041-1042,1047-1050,1053-1058,1061-1064,1073-1074,1077-1084,1091-1094,1097-1104,1107,1119-1127,1129-1151,1155-1184,1189-1192,1199-1252,1256-1277
+bunfig.toml
+  s_21ecfa10cd6d61::t_183b7e10b7547b 4-6
+commitlint.config.cjs
+  s_21ecfa10cd6d61::t_a0ca202f812e1f 1
+hk.pkl
+  s_21ecfa10cd6d61::t_4c47792378b9a7 1-2,4-11,13-19,21-25,28-47
+mise.toml
+  s_21ecfa10cd6d61::t_a14e68dcb4900a 1-2
+.github/workflows/ci.yml
+  s_c9762c81404618::t_48897ae5e2d0ee 19,22-23,27-38,124-184
+.github/workflows/docs.yml
+  s_c9762c81404618::t_23cf66ca9cba70 17,20,23,39,58,73
+.vale.ini
+  s_c9762c81404618::t_df4b89a5e825ca 1-27
+CHANGELOG.md
+  s_c9762c81404618::t_f2c4e3cff7b37a 11,55
+CONTRIBUTING.md
+  s_c9762c81404618::t_1782e5fffcaa10 7-8,10
+apps/docs/content/cache.md
+  s_c9762c81404618::t_3bfa5aadd2c4eb 1-5
+apps/docs/content/configuration.md
+  s_c9762c81404618::t_a229e14c40126d 1-5,19,25,150,182,195
+apps/docs/content/index.md
+  s_c9762c81404618::t_a7c3009a3b20c9 1-4,6,8,10,12,14,16
+apps/docs/content/plugins.md
+  s_c9762c81404618::t_1f7012e13e66ac 1-5,14,53
+apps/docs/content/policy.md
+  s_c9762c81404618::t_f199a1266d8035 1-5,12,29,43
+apps/docs/content/privacy.md
+  s_c9762c81404618::t_45b4e8a893e738 1-5,8,16,20
+apps/docs/content/providers.md
+  s_c9762c81404618::t_3c823d5de54923 1-5,14
+apps/docs/content/releases.md
+  s_c9762c81404618::t_fe6177f16b6511 1-5,17,52,67,70
+apps/docs/content/scanning/code.md
+  s_c9762c81404618::t_79b3eca299e63c 1-5,71
+apps/docs/content/scanning/dependencies.md
+  s_c9762c81404618::t_e25c39dad95135 1-5
+apps/docs/content/scanning/secrets.md
+  s_c9762c81404618::t_afedf7333cd752 1-5,70
+apps/docs/content/setup.md
+  s_c9762c81404618::t_e04a8dc1630c4b 1-4,6,8-10,16,18,21-22,25,27,30-32,35,37,39,42,44-45,48,50,52,54,56-59
+apps/docs/content/telemetry.md
+  s_c9762c81404618::t_4fd6714bdd8db8 1-5,8,12
+apps/docs/content/troubleshooting.md
+  s_c9762c81404618::t_dcc60fd233d289 1-5,14,32,36,40,56
+apps/docs/src/pages.ts
+  s_c9762c81404618::t_63b09c592b4b53 7,20,26,28-34,38,40,44,46,50,52,56,58,62,64,68,70,74,76,80,82,86,88,92,94,98,100,104,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66eab0b9c4ba9eb87217af3cb96bedac0e660ae8c7e8fd1d9e8963d89bee66f2",
+  "prompts": {},
+  "sessions": {
+    "s_21ecfa10cd6d61": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "cf6c44ff-bfb8-40b8-9f38-3e210cc716e3",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
