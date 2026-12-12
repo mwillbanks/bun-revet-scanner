@@ -1,0 +1,47 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+steps {
+  ["bun-fmt"] = Builtins.bun_fmt
+  ["bun-check"] = Builtins.bun_check
+  ["vale"] {
+    glob = List("*.md", "*.mdx")
+    check = "vale {{files}}"
+  }
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        check = "bun run commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
+  ["pre-commit"] {
+    steps {
+      ["secrets"] {
+        check = "bun apps/security-scanner/src/cli.ts scan --kind secrets --staged --download-binaries --format sarif --output .revet/sarif/secrets-pre-commit.sarif"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["commitlint-range"] {
+        requires_ref_range = true
+        check = "bun run commitlint --from {{from_ref}} --to {{to_ref}}"
+      }
+      ["bun-test"] {
+        requires_ref_range = true
+        check = "AGENT=1 bun scripts/affected-tests.ts {{from_ref}} {{to_ref}}"
+      }
+      ["code"] {
+        requires_ref_range = true
+        check = "bun apps/security-scanner/src/cli.ts scan --kind code --changed {{from_ref}} --changed-head {{to_ref}} --download-binaries --format sarif --output .revet/sarif/code-pre-push.sarif"
+      }
+    }
+  }
+  ["check"] {
+    steps = steps
+  }
+}

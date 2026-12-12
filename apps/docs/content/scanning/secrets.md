@@ -1,3 +1,8 @@
+---
+title: "Secret scanning"
+description: "Scan staged files, commits, or repositories for exposed credentials with Betterleaks and export findings as SARIF."
+---
+
 # Secret scanning
 
 Secret scanning looks for credentials committed to a repository. Run it explicitly, from a git hook, or in CI:
@@ -62,6 +67,6 @@ with:
   format: sarif
 ```
 
-Inputs: `kind` (required, default `code`), `base` (omit for a full scan), `format` (`sarif` by default, or `json`/`both`), `fail-on-findings` (default `"true"`), `download-binaries` (default `"true"`; installs enabled built-ins), `upload-sarif` (default `"true"`), `annotate` (default `"true"`), and `allow-custom-adapters` (default `"false"`; enabled custom adapters are rejected unless it is `"true"`). The action writes the selected output to `revet-results.sarif` — SARIF with the `sarif`/`both` formats, or a JSON document with `format: json`. By default, it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate` emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
+Inputs: `kind` (required, default `code`), `base` (omit for a full scan), `format` (`sarif` by default, or `json`/`both`), `fail-on-findings` (default `"true"`), `download-binaries` (default `"true"`; installs enabled built-ins), `upload-sarif` (default `"true"`), `annotate` (default `"true"`), and `allow-custom-adapters` (default `"false"`; enabled custom adapters are rejected unless it is `"true"`). The action writes the selected output to `revet-results.sarif`—SARIF with the `sarif`/`both` formats, or a JSON document with `format: json`. By default, it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate` emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
 
 See [Configuration](../configuration.md), [Code scanning](code.md), and [Plugins](../plugins.md).

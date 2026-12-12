@@ -1,6 +1,9 @@
 [install]
 minimumReleaseAge = 86400
 
+[install.security]
+scanner = "./apps/security-scanner/src/index.ts"
+
 [fmt]
 printWidth = 80
 

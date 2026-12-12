@@ -1,10 +1,15 @@
+---
+title: "Telemetry"
+description: "Enable opt-in OpenTelemetry export and inspect which scanner diagnostic attributes are sent."
+---
+
 # Telemetry
 
-Telemetry is disabled by default. Opt in during `init` (`Enable OTLP telemetry?`) or configure it explicitly under `[telemetry]` in `revet-scanner.toml`. Enable it only with an explicit HTTPS OTLP HTTP/JSON collector — an `http:` endpoint, or one carrying credentials, a query, or a fragment, is rejected at startup. Names are current as of this version: `telemetry.enabled`, `telemetry.endpoint`, `telemetry.traces`, `telemetry.logs`, `telemetry.errors`, and `telemetry.headers`.
+Telemetry is disabled by default. Opt in during `init` (`Enable OTLP telemetry?`) or configure it explicitly under `[telemetry]` in `revet-scanner.toml`. Enable it only with an explicit HTTPS OTLP HTTP/JSON collector—an `http:` endpoint, or one carrying credentials, a query, or a fragment, is rejected at startup. Names are current as of this version: `telemetry.enabled`, `telemetry.endpoint`, `telemetry.traces`, `telemetry.logs`, `telemetry.errors`, and `telemetry.headers`.
 
 ## Scope
 
-Telemetry is emitted by the dependency scanner only: the installer hook and `scan --kind deps`, which share the scan coordinator. Secret and code scans (`scan --kind secrets` / `--kind code`, including via git hooks and the GitHub Action) emit no telemetry — there is no per-adapter export on those paths. Enabling telemetry therefore does not send anything about secret or code scan runs.
+Telemetry is emitted by the dependency scanner only: the installer hook and `scan --kind deps`, which share the scan coordinator. Secret and code scans (`scan --kind secrets` / `--kind code`, including via git hooks and the GitHub Action) emit no telemetry—there is no per-adapter export on those paths. Enabling telemetry therefore does not send anything about secret or code scan runs.
 
 ## Data
 

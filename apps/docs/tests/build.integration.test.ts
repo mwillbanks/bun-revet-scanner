@@ -2,11 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildDocs } from "../scripts/build.ts";
 import { verifyBuild } from "../scripts/verify-build.ts";
 import { pages } from "../src/pages.ts";
 
-test("builds and verifies root and GitHub Pages documentation", async () => {
+test("prerenders Fumadocs for root and GitHub Pages bases", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "revet-docs-"));
   try {
     for (const [name, base] of [
@@ -14,69 +13,86 @@ test("builds and verifies root and GitHub Pages documentation", async () => {
       ["pages", "/bun-revet-scanner/"],
     ] as const) {
       const outDir = join(temporary, name);
-      await buildDocs({ base, outDir });
+      const build = Bun.spawn([process.execPath, "scripts/build.ts"], {
+        cwd: join(__dirname, ".."),
+        env: {
+          ...process.env,
+          REVET_SCANNER_DOCS_BASE: base,
+          REVET_SCANNER_DOCS_OUT: outDir,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [exit, stderr] = await Promise.all([
+        build.exited,
+        new Response(build.stderr).text(),
+      ]);
+      expect(exit, stderr).toBe(0);
       await verifyBuild({ base, outDir });
-      const search = await Bun.file(join(outDir, "search.json")).json();
-      expect(
-        search.every((page: { url: string }) => page.url.startsWith(base)),
-      ).toBe(true);
       const home = await Bun.file(join(outDir, "index.html")).text();
-      expect(home).toContain(`src="${base}assets/client.js"`);
-      const siteUrl = "https://mwillbanks.github.io/bun-revet-scanner/";
-      const imageUrl = `${siteUrl}assets/social-preview.png`;
+      expect(home).toContain("Bun dependency, secret, and code scanning.");
+      expect(home).toContain(base + "assets/hero.svg");
+      expect(home).toContain(base + "manifest.webmanifest");
+      expect(home).toContain("github.com/mwillbanks/bun-revet-scanner");
+      expect(home).toContain('aria-label="GitHub"');
+      expect(home).toContain('aria-label="Toggle Theme"');
+      const setup = await Bun.file(join(outDir, "setup/index.html")).text();
+      expect(setup).toContain("Noninteractive init flags");
+      expect(setup).toContain("--telemetry-endpoint");
+      const hooks = await Bun.file(join(outDir, "hooks/index.html")).text();
+      expect(hooks).toContain("lefthook");
+      expect(hooks).toContain("lint-staged");
+      const search = await Bun.file(join(outDir, "search.json")).json();
+      expect(search.type).toBe("advanced");
       const sitemap = await Bun.file(join(outDir, "sitemap.xml")).text();
       const agentIndex = await Bun.file(join(outDir, "llms.txt")).text();
       const descriptions = new Set<string>();
-      for (const { slug } of pages) {
-        const url = slug ? `${siteUrl}${slug}/` : siteUrl;
+      const titles = new Set<string>();
+      for (const { slug, file } of pages) {
+        const route = slug ? slug + "/" : "";
+        const url = "https://mwillbanks.github.io/bun-revet-scanner/" + route;
         const html = await Bun.file(join(outDir, slug, "index.html")).text();
         const description = html.match(
-          /<meta name="description" content="([^"]+)">/,
+          /<meta name="description" content="([^"]+)"/,
         )?.[1];
         expect(description).toBeDefined();
-        descriptions.add(description!);
-        expect(html).toContain(`<link rel="canonical" href="${url}">`);
-        expect(html).toContain(`property="og:url" content="${url}"`);
-        expect(html).toContain(`property="og:image" content="${imageUrl}"`);
-        expect(html).toContain(
-          `property="og:description" content="${description}"`,
+        const content = await Bun.file(
+          join(__dirname, "../content", file),
+        ).text();
+        expect(description).toBe(
+          content.match(/^description: "([^"]+)"/m)?.[1],
         );
+        descriptions.add(description!);
+        const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+        expect(title).toBeDefined();
+        titles.add(title!);
+        expect(html).toContain("<h1");
+        expect(html).toContain('rel="canonical" href="' + url + '"');
+        expect(html).toContain('property="og:url" content="' + url + '"');
         expect(html).toContain(
           'name="twitter:card" content="summary_large_image"',
         );
-        expect(html).toContain(`name="twitter:image" content="${imageUrl}"`);
-        const jsonLd = html.match(
-          /<script type="application\/ld\+json">(.+?)<\/script>/,
-        )?.[1];
-        expect(JSON.parse(jsonLd!)).toMatchObject(
-          slug
-            ? {
-                "@type": "BreadcrumbList",
-                itemListElement: [
-                  { position: 1, item: siteUrl },
-                  { position: 2, item: url },
-                ],
-              }
-            : {
-                "@graph": [
-                  { "@type": "WebSite", url: siteUrl },
-                  { "@type": "SoftwareApplication", url: siteUrl },
-                ],
-              },
+        expect(html).toContain('name="twitter:title"');
+        expect(html).toContain('property="og:site_name"');
+        expect(html).toContain(
+          'name="robots" content="max-image-preview:large"',
         );
-        expect(sitemap).toContain(`<loc>${url}</loc>`);
-        expect(agentIndex).toContain(`(${siteUrl}${slug || "index"}.md)`);
+        expect(html).toContain("application/ld+json");
+        expect(html).toContain(base + "assets/client.js");
+        expect(sitemap).toContain("<loc>" + url + "</loc>");
+        expect(agentIndex).toContain(file);
       }
       expect(descriptions.size).toBe(pages.length);
+      expect(titles.size).toBe(pages.length);
       expect(sitemap.match(/<loc>/g)).toHaveLength(pages.length);
+      const manifest = await Bun.file(
+        join(outDir, "manifest.webmanifest"),
+      ).json();
+      expect(manifest.start_url).toBe(base);
       const png = new DataView(
         await Bun.file(join(outDir, "assets/social-preview.png")).arrayBuffer(),
       );
       expect(png.getUint32(0)).toBe(0x89504e47);
-      expect(png.getUint32(16)).toBe(1280);
-      expect(png.getUint32(20)).toBe(640);
-      expect(home).toContain('property="og:image:width" content="1280"');
-      expect(home).toContain('property="og:image:height" content="640"');
     }
   } finally {
     await rm(temporary, { recursive: true, force: true });

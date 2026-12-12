@@ -160,12 +160,9 @@ function setScannerValues(
   if (isDeepStrictEqual(next, current)) return text;
 
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
-  const escaped = section.replaceAll(".", "\\.");
-  const header = new RegExp(
-    `^[\\t ]*\\[${escaped}\\][\\t ]*(?:#[^\\r\\n]*)?(?=\\r?$)`,
-    "gm",
-  );
-  const [match, duplicate] = [...text.matchAll(header)];
+  const [match, duplicate] = [
+    ...text.matchAll(/^[\t ]*\[([^\]\r\n]+)\][\t ]*(?:#[^\r\n]*)?(?=\r?$)/gm),
+  ].filter((candidate) => candidate[1] === section);
   if (duplicate) throw new Error(`Cannot locate a unique [${section}] table.`);
   let updated: string;
   if (!match) {
@@ -209,13 +206,24 @@ function setScannerValues(
   let expectedCursor = expected;
   for (const part of parts.slice(0, -1)) {
     const childTable = expectedCursor[part];
-    expectedCursor[part] =
+    const replacement =
       childTable && typeof childTable === "object" && !Array.isArray(childTable)
         ? childTable
         : {};
-    expectedCursor = expectedCursor[part] as Record<string, unknown>;
+    Object.defineProperty(expectedCursor, part, {
+      value: replacement,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    expectedCursor = replacement as Record<string, unknown>;
   }
-  expectedCursor[parts.at(-1)!] = next;
+  Object.defineProperty(expectedCursor, parts.at(-1)!, {
+    value: next,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
   try {
     if (isDeepStrictEqual(Bun.TOML.parse(updated), expected)) return updated;
   } catch {
@@ -372,7 +380,8 @@ export function colorize(
 }
 
 const usage =
-  "Usage: bun-revet-scanner init [--dry-run] [--color=auto|always|never]\n" +
+  "Usage: bun-revet-scanner init [--dry-run|--yes] [--adapters <list>] [--policy <mode>] [--quorum <count>]\n" +
+  "            [--secret-adapters <list>] [--code-adapters <list>] [--telemetry-endpoint <url>|--no-telemetry] [--intent]\n" +
   "       bun-revet-scanner skills list | load <skill-id>\n" +
   "       bun-revet-scanner scan --kind secrets|code|deps [--changed <base> [--changed-head <ref>]|--commits <base> [--commits-head <ref>]|--files <list>|--staged]\n" +
   "            [--format sarif|json|both] [--output <path>] [--download-binaries]\n" +
@@ -567,6 +576,15 @@ export async function main(
     allowPositionals: true,
     options: {
       "dry-run": { type: "boolean" },
+      yes: { type: "boolean" },
+      adapters: { type: "string" },
+      policy: { type: "string" },
+      quorum: { type: "string" },
+      "secret-adapters": { type: "string" },
+      "code-adapters": { type: "string" },
+      "telemetry-endpoint": { type: "string" },
+      "no-telemetry": { type: "boolean" },
+      intent: { type: "boolean" },
       color: { type: "string", default: "auto" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
@@ -592,12 +610,80 @@ export async function main(
     console.log(
       colorize(text, mode, process.stdout.isTTY === true, Bun.env.NO_COLOR),
     );
+  const explicit = [
+    "adapters",
+    "policy",
+    "quorum",
+    "secret-adapters",
+    "code-adapters",
+    "telemetry-endpoint",
+    "no-telemetry",
+    "intent",
+  ].some((key) => values[key as keyof typeof values] !== undefined);
+  if (values.yes && values["dry-run"])
+    throw new Error("Choose --yes or --dry-run, not both.");
+  if (explicit && !values.yes && !values["dry-run"])
+    throw new Error("Explicit init choices require --yes or --dry-run.");
+  if (values["no-telemetry"] && values["telemetry-endpoint"])
+    throw new Error("Choose --telemetry-endpoint or --no-telemetry.");
   const directory = root ?? (await findProjectRoot());
   // Fail before any prompt or file work when there is no terminal.
-  const terminal = values["dry-run"] ? undefined : openTerminal();
+  const terminal = values["dry-run"] || values.yes ? undefined : openTerminal();
   try {
     const current = await loadConfig(directory, {});
     const selection = await chooseSetup(current, terminal);
+    const names = (
+      value: string,
+      allowed: readonly string[],
+      message: string,
+    ) => {
+      const selected = value ? value.split(",").map((name) => name.trim()) : [];
+      if (selected.some((name) => !allowed.includes(name)))
+        throw new Error(message);
+      return [...new Set(selected)];
+    };
+    if (values.adapters !== undefined) {
+      selection.adapters = names(
+        values.adapters,
+        BUILTIN_PROVIDERS,
+        "Choose adapter names from socket, osv, and npm.",
+      );
+      if (!selection.adapters.length)
+        throw new Error("Choose at least one dependency adapter.");
+    }
+    if (values.policy !== undefined) {
+      if (
+        !["fallback-tree", "quorum", "all-required", "any"].includes(
+          values.policy,
+        )
+      )
+        throw new Error("Choose fallback-tree, quorum, all-required, or any.");
+      selection.mode = values.policy as Selection["mode"];
+    }
+    if (values.quorum !== undefined) {
+      if (!/^[1-9][0-9]*$/.test(values.quorum))
+        throw new Error("Quorum must be a positive integer.");
+      selection.quorum = Number(values.quorum);
+    }
+    if (values["secret-adapters"] !== undefined)
+      selection.secretAdapters = names(
+        values["secret-adapters"],
+        SECRET_SCAN_ADAPTERS,
+        "Choose adapter names from betterleaks, kingfisher, and trufflehog.",
+      );
+    if (values["code-adapters"] !== undefined)
+      selection.codeAdapters = names(
+        values["code-adapters"],
+        CODE_SCAN_ADAPTERS,
+        "Choose adapter names from opengrep, semgrep, bearer, and codex-security.",
+      );
+    if (values["telemetry-endpoint"] !== undefined)
+      selection.telemetry = {
+        enabled: true,
+        endpoint: values["telemetry-endpoint"],
+      };
+    if (values["no-telemetry"]) selection.telemetry = { enabled: false };
+    if (values.intent) selection.intent = true;
     const token =
       terminal && selection.adapters.includes("socket")
         ? (
@@ -700,10 +786,11 @@ export async function main(
         output(`  [install.security] scanner = "${manifest.name}"`);
     }
     if (
-      !terminal ||
-      !/^y(?:es)?$/i.test(
-        (await terminal.question("Apply these changes? [y/N] ")).trim(),
-      )
+      (!terminal && !values.yes) ||
+      (terminal &&
+        !/^y(?:es)?$/i.test(
+          (await terminal.question("Apply these changes? [y/N] ")).trim(),
+        ))
     )
       return 0;
     if (needsIntentInstall) {

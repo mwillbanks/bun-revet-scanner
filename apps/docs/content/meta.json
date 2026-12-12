@@ -1,0 +1,24 @@
+{
+  "title": "Bun Revet Scanner",
+  "pages": [
+    "index",
+    "---Tutorial---",
+    "setup",
+    "---How-to---",
+    "hooks",
+    "...scanning",
+    "---Reference---",
+    "configuration",
+    "providers",
+    "policy",
+    "cache",
+    "telemetry",
+    "plugins",
+    "---Explanation---",
+    "privacy",
+    "---Troubleshooting---",
+    "troubleshooting",
+    "---Releases---",
+    "releases"
+  ]
+}

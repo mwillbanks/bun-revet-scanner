@@ -8,6 +8,7 @@ than the entries below.
 
 ### Features
 
+- Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks locally and in CI.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
 
 ## [0.6.0] - 2026-12-12
@@ -51,7 +52,7 @@ than the entries below.
   count in the JSON output.
 - Raise timeout and worker limits (global and per-provider timeouts to ten minutes,
   `max_workers` validation maximum 64) and give package verification its own budget
-  (`verification_timeout_ms`, default 60s; `verification_workers` and `max_workers`
+  (`verification_timeout_ms`, default 60 seconds; `verification_workers` and `max_workers`
   both default to the number of logical CPUs, capped at their validation maxima) so
   registry checks no longer consume the provider deadline on large lockfiles.
 

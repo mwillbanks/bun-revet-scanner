@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+:root {
+  --color-fd-background: #faf5ec;
+  --color-fd-foreground: #261b13;
+  --color-fd-muted: #f2e9dc;
+  --color-fd-muted-foreground: #665341;
+  --color-fd-card: #fffaf2;
+  --color-fd-card-foreground: #261b13;
+  --color-fd-border: #d9c5aa;
+  --color-fd-primary: #795016;
+  --color-fd-primary-foreground: #fffaf2;
+  --color-fd-accent: #f2e3cb;
+  --color-fd-accent-foreground: #261b13;
+}
+.dark {
+  --color-fd-background: #191410;
+  --color-fd-foreground: #fff1dc;
+  --color-fd-muted: #241b15;
+  --color-fd-muted-foreground: #d1baa0;
+  --color-fd-card: #241b15;
+  --color-fd-card-foreground: #fff1dc;
+  --color-fd-border: #5c4633;
+  --color-fd-primary: #f2c780;
+  --color-fd-primary-foreground: #191410;
+  --color-fd-accent: #3d2c20;
+  --color-fd-accent-foreground: #fff1dc;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 750;
+}
+.landing {
+  width: min(100% - 2.5rem, 80rem);
+  margin-inline: auto;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(4rem, 7vw, 7rem);
+}
+.hero h1 {
+  font-size: clamp(3rem, 6vw, 5.6rem);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-weight: 760;
+  max-width: 12ch;
+}
+.hero-copy > p:not(.eyebrow) {
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  max-width: 45ch;
+  color: var(--color-fd-muted-foreground);
+  margin-top: 1.5rem;
+}
+.eyebrow {
+  color: var(--color-fd-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 2rem;
+}
+.hero-actions a {
+  display: inline-flex;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.primary-action {
+  background: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+}
+.secondary-action {
+  border: 1px solid var(--color-fd-border);
+}
+.hero-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--color-fd-border);
+}
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding-bottom: 4rem;
+}
+.feature-grid a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.8rem;
+  background: var(--color-fd-card);
+  color: var(--color-fd-card-foreground);
+  text-decoration: none;
+}
+.feature-grid a:hover,
+.feature-grid a:focus-visible {
+  border-color: var(--color-fd-primary);
+}
+.feature-grid a > span:last-child {
+  align-self: flex-end;
+  color: var(--color-fd-primary);
+}
+@media (max-width: 800px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding-block: 3rem;
+  }
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}

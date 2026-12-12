@@ -17,7 +17,9 @@ bun run bun-revet-scanner init
 bun install
 ```
 
-Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`) and policy, whether to configure secret scanning ("Configure secret scanning?") and code scanning ("Configure code scanning?") — separately, with a built-in adapter selection for each — plus opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. The command saves your selections in `revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]` in `bunfig.toml`. It does not install the scanner package or replace an existing scanner. Skills use exact allowlist entries and respect existing exclusions; setup installs Intent as a development dependency only after you opt into skills and confirm.
+For agents and CI, run `init --yes --adapters socket,osv,npm --policy fallback-tree --secret-adapters betterleaks --code-adapters opengrep`. Use `--dry-run` for a noninteractive preview. See [hook-manager recipes](https://mwillbanks.github.io/bun-revet-scanner/hooks/).
+
+Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`) and policy, whether to configure secret scanning ("Configure secret scanning?") and code scanning ("Configure code scanning?")—separately, with a built-in adapter selection for each—plus opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. The command saves your selections in `revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]` in `bunfig.toml`. It does not install the scanner package or replace an existing scanner. Skills use exact allowlist entries and respect existing exclusions; setup installs Intent as a development dependency only after you opt into skills and confirm.
 
 ## Configure
 
@@ -51,18 +53,18 @@ bun run bun-revet-scanner scan --kind deps
 
 Options:
 
-- `--kind secrets|code|deps` — the scan kind (required).
-- `--changed <base>` — scan only files changed since `<base>` (merge-base semantics, excludes deleted files); `--changed-head <ref>` sets the diff head instead of `HEAD` and requires `--changed`.
-- `--commits <base>` — scan every commit after `<base>` through `HEAD` for secrets with Betterleaks; `--commits-head <ref>` selects another head. This mode requires Betterleaks as the only enabled secret adapter and cannot combine with file selectors.
-- `--files <list>` — scan an explicit newline-separated file list.
-- `--staged` — scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--commits`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
-- `--format sarif|json|both` — output format (default `both`).
-- `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
-- `--download-binaries` — download enabled built-in scanners before scanning; it is a no-op for `--kind deps`.
-- `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
-- `--no-custom-adapters` — reject enabled custom adapters.
+- `--kind secrets|code|deps`—the scan kind (required).
+- `--changed <base>`—scan only files changed since `<base>` (merge-base semantics, excludes deleted files); `--changed-head <ref>` sets the diff head instead of `HEAD` and requires `--changed`.
+- `--commits <base>`—scan every commit after `<base>` through `HEAD` for secrets with Betterleaks; `--commits-head <ref>` selects another head. This mode requires Betterleaks as the only enabled secret adapter and cannot combine with file selectors.
+- `--files <list>`—scan an explicit newline-separated file list.
+- `--staged`—scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--commits`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
+- `--format sarif|json|both`—output format (default `both`).
+- `--output <path>`—write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
+- `--download-binaries`—download enabled built-in scanners before scanning; it is a no-op for `--kind deps`.
+- `--fail-on-findings` / `--no-fail-on-findings`—fail the command on fatal findings (default: fail).
+- `--no-custom-adapters`—reject enabled custom adapters.
 
-`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
+`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise—only in an interactive terminal—to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` always forces a path.
 
 ### Secret and code scanning configuration
 
@@ -103,7 +105,7 @@ The pre-commit hook scans the staged content (via `--staged`, so it sees exactly
 
 ## GitHub Action
 
-A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled, and fetches full history when `base` is set. It downloads enabled built-in scanners by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled, and fetches full history when `base` is set. It downloads enabled built-in scanners by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif`—SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0
@@ -116,4 +118,4 @@ with:
 
 By default (`upload-sarif: "true"`), the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate: "true"` (the default) emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail). The Action rejects enabled custom adapters by default and `allow-custom-adapters: "true"` opts in for trusted repository configs.
 
-Set `use-installed-scanner: "true"` to use a compatible scanner already installed from your workspace-root lockfile. Check out the revision to scan and install dependencies with a trusted Bun config and `--frozen-lockfile --ignore-scripts` first. The action skips its own checkout and reads the scanned revision's `revet-scanner.toml`. Use this mode only if you trust the installed package and its dependencies. See [GitHub Action setup](https://mwillbanks.github.io/bun-revet-scanner/setup/#use-the-installed-scanner) for a workflow example and compatibility requirements.
+Set `use-installed-scanner: "true"` to use a compatible scanner already installed from your workspace-root lockfile. Check out the revision to scan and install dependencies with a trusted Bun config and `--frozen-lockfile --ignore-scripts` first. The action skips its own checkout and reads the scanned revision's `revet-scanner.toml`. Use this mode only if you trust the installed package and its dependencies. See [installed-scanner setup](https://mwillbanks.github.io/bun-revet-scanner/setup/#use-the-installed-scanner) for compatibility requirements.
