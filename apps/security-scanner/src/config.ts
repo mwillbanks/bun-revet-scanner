@@ -230,19 +230,19 @@ export const DEFAULT_CONFIG: ScannerConfig = {
       },
       semgrep: {
         enabled: false,
-        timeout_ms: 10000,
+        timeout_ms: 60000,
         batch_size: 100,
         retries: 0,
       },
       bearer: {
         enabled: false,
-        timeout_ms: 10000,
+        timeout_ms: 120000,
         batch_size: 100,
         retries: 0,
       },
       "codex-security": {
         enabled: false,
-        timeout_ms: 10000,
+        timeout_ms: 600000,
         batch_size: 100,
         retries: 0,
       },

@@ -932,12 +932,14 @@ async function runScan(
   }
 
   if (values["download-binaries"]) {
+    const builtins =
+      kind === "secrets" ? SECRET_SCAN_ADAPTERS : CODE_SCAN_ADAPTERS;
     const tools =
-      kind === "secrets"
-        ? ["betterleaks"]
-        : kind === "code"
-          ? ["opengrep"]
-          : [];
+      kind === "deps"
+        ? []
+        : enabledCodeAdapters(config, kind).filter((name) =>
+            (builtins as readonly string[]).includes(name),
+          );
     for (const tool of tools) {
       try {
         await downloadTool(tool);

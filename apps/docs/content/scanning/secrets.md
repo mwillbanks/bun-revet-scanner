@@ -20,9 +20,9 @@ If the selected target list is empty, the scan is a clean no-op and no adapter r
 
 ## Adapters
 
-The default adapter is `betterleaks`. It runs a `dir` scan with SARIF reporting and parses the SARIF from stdout. Use `--download-binaries` to fetch the pinned, checksum-verified betterleaks binary; otherwise a `betterleaks` binary on `PATH` is used, and a missing binary fails that adapter.
+The default adapter is `betterleaks`. It runs a `dir` scan with SARIF reporting and parses the SARIF from stdout. Use `--download-binaries` to fetch enabled built-in scanners from pinned, checksum-verified releases. Without the flag, adapters use cached tools or `PATH`, and a missing CLI fails that adapter.
 
-Configuration also recognizes `kingfisher` and `trufflehog` adapter settings (disabled by default), but Bun Revet Scanner ships no built-in implementation for them today. Enabling one makes that runner fail to load; the policy then evaluates it as a failed adapter rather than rejecting the whole scan. To run a different secret scanner, write a [custom adapter](../plugins.md#secret-scanning-adapters).
+`kingfisher` and `trufflehog` also have built-in runners and are disabled by default. `--download-binaries` fetches these adapters when enabled. Kingfisher scans selected files without Git history, live credential validation, or update checks, and redacts secret values. TruffleHog scans the filesystem without live verification or update checks. Both parse SARIF and treat process errors or invalid reports as incomplete coverage. To run another tool, write a [custom adapter](../plugins.md#secret-scanning-adapters).
 
 ```toml
 [secret_scanning]
@@ -62,6 +62,6 @@ with:
   format: sarif
 ```
 
-Inputs: `kind` (required, default `code`), `base` (omit for a full scan), `format` (`sarif` by default, or `json`/`both`), `fail-on-findings` (default `"true"`), `download-binaries` (default `"true"`; skipped when `revet-scanner.toml` enables only alternative or custom adapters), `upload-sarif` (default `"true"`), `annotate` (default `"true"`), and `allow-custom-adapters` (default `"false"`; enabled custom adapters are rejected unless it is `"true"`). The action writes the selected output to `revet-results.sarif` — SARIF with the `sarif`/`both` formats, or a JSON document with `format: json`. By default, it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate` emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
+Inputs: `kind` (required, default `code`), `base` (omit for a full scan), `format` (`sarif` by default, or `json`/`both`), `fail-on-findings` (default `"true"`), `download-binaries` (default `"true"`; installs enabled built-ins), `upload-sarif` (default `"true"`), `annotate` (default `"true"`), and `allow-custom-adapters` (default `"false"`; enabled custom adapters are rejected unless it is `"true"`). The action writes the selected output to `revet-results.sarif` — SARIF with the `sarif`/`both` formats, or a JSON document with `format: json`. By default, it uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. `annotate` emits a GitHub workflow annotation per finding on pull requests/checks. Fatal findings still fail the job after upload and annotations (deferred fail).
 
 See [Configuration](../configuration.md), [Code scanning](code.md), and [Plugins](../plugins.md).

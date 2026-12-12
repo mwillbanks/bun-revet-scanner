@@ -23,7 +23,11 @@ function defaultSpawnFor(
     argv: string[],
     input: { cwd?: string; signal?: AbortSignal },
   ): Promise<{ stdout: string; stderr: string; exitCode: number }> => {
-    const resolved = [resolveBinary(tool), ...argv.slice(1)];
+    const binary = resolveBinary(tool);
+    const resolved =
+      tool === "codex-security" && binary === binaryPath(tool)
+        ? [process.execPath, binary, ...argv.slice(1)]
+        : [binary, ...argv.slice(1)];
     const proc = Bun.spawn(resolved, {
       ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
       ...(env ? { env: { ...process.env, ...env } } : {}),

@@ -6,6 +6,10 @@ than the entries below.
 
 ## [Unreleased]
 
+### Features
+
+- Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
+
 ## [0.6.0] - 2026-12-12
 
 ### Features

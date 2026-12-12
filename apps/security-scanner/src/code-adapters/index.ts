@@ -1,13 +1,20 @@
 import { betterleaks } from "./betterleaks.ts";
 import { opengrep } from "./opengrep.ts";
+import {
+  bearer,
+  codexSecurity,
+  kingfisher,
+  semgrep,
+  trufflehog,
+} from "./alternatives.ts";
 import type { CodeScanAdapter } from "../code-adapter.ts";
 
 const BUILTINS: Record<
   "secrets" | "code",
   Readonly<Record<string, CodeScanAdapter>>
 > = {
-  secrets: { betterleaks },
-  code: { opengrep },
+  secrets: { betterleaks, kingfisher, trufflehog },
+  code: { opengrep, semgrep, bearer, "codex-security": codexSecurity },
 };
 
 function isAdapter(value: unknown): value is CodeScanAdapter {
@@ -20,8 +27,7 @@ function isAdapter(value: unknown): value is CodeScanAdapter {
 
 /**
  * Resolves the adapter for a built-in or a custom code-scan adapter.
- * Built-ins are scoped per kind (betterleaks is secrets-only, opengrep is
- * code-only) and matched only against own registry keys, so names such as
+ * Built-ins are scoped per kind and matched only against own registry keys, so names such as
  * `constructor` or a cross-kind built-in name never silently select one.
  * Custom adapters are loaded dynamically from the configured module path and
  * may export either a named `adapter` or a default export shaped like a

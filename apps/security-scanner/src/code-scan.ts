@@ -192,8 +192,7 @@ export async function scanCode(
     timeoutMs: number;
     options: Record<string, unknown>;
   }
-  // A load failure (e.g. an alternative adapter with no implementation) is a
-  // failed runner for policy purposes, not a rejection of the whole scan:
+  // A load failure is a failed runner for policy purposes, not a rejection of the whole scan:
   // fallback/quorum/any/all-required semantics then apply as usual.
   const runners: Runner[] = await Promise.all(
     enabled.map(async (name): Promise<Runner> => {

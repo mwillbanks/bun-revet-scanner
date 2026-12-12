@@ -22,7 +22,7 @@ inputs:
     required: false
     default: "true"
   download-binaries:
-    description: "Download the pinned scanner binaries (betterleaks/opengrep) before scanning (true/false)"
+    description: "Download enabled built-in scanners before scanning (true/false)"
     required: false
     default: "true"
   upload-sarif:
@@ -144,16 +144,7 @@ runs:
           args+=(--changed "$changed_ref")
         fi
         if [ "$INPUT_DOWNLOAD_BINARIES" = "true" ]; then
-          # The CLI downloads by kind (secrets -> betterleaks, code -> opengrep)
-          # regardless of which adapters the config enables, and a download
-          # failure aborts the scan. Only request downloads when there is no
-          # config file or the config mentions a default adapter; a config
-          # enabling only alternative/custom adapters must not be blocked by
-          # an unused default-binary download.
-          if [ ! -f "$GITHUB_WORKSPACE/revet-scanner.toml" ] \
-             || grep -Eq 'betterleaks|opengrep' "$GITHUB_WORKSPACE/revet-scanner.toml"; then
-            args+=(--download-binaries)
-          fi
+          args+=(--download-binaries)
         fi
         if [ "$INPUT_FAIL_ON_FINDINGS" != "true" ]; then
           args+=(--no-fail-on-findings)

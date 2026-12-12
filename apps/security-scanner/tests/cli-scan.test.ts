@@ -663,6 +663,51 @@ describe("--download-binaries with an injected downloader", () => {
     }
   });
 
+  test("downloads only enabled alternative adapters", async () => {
+    const root = project();
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        revetScanner: {
+          secret_scanning: {
+            adapters: {
+              betterleaks: { enabled: false },
+              kingfisher: { enabled: true },
+              trufflehog: { enabled: true },
+            },
+          },
+          code_scanning: {
+            adapters: {
+              opengrep: { enabled: false },
+              semgrep: { enabled: true },
+              bearer: { enabled: true },
+              "codex-security": { enabled: true },
+            },
+          },
+        },
+      }),
+    );
+    const calls: string[] = [];
+    for (const [kind, expected] of [
+      ["secrets", ["kingfisher", "trufflehog"]],
+      ["code", ["semgrep", "bearer", "codex-security"]],
+    ] as const) {
+      calls.length = 0;
+      const code = await main(
+        ["scan", "--kind", kind, "--files", "", "--download-binaries"],
+        root,
+        unusedTerminal,
+        noopSecret,
+        noopSkills,
+        async (tool) => {
+          calls.push(tool);
+        },
+      );
+      expect(code).toBe(0);
+      expect(calls).toEqual([...expected]);
+    }
+  });
+
   test("a failed download exits 1 before scanning", async () => {
     const root = project();
     const downloadTool = async () => {
