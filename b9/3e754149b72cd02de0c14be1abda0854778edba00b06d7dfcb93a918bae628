@@ -1,0 +1,28 @@
+apps/docs/app/layout.tsx
+  s_c9762c81404618::t_c7965ceffe7347 83-85
+  s_c9762c81404618::t_928a99677dcbcc 19-57
+CHANGELOG.md
+  s_c9762c81404618::t_4b05050e2b96bf 11
+apps/docs/content/releases.md
+  s_c9762c81404618::t_50836a8558e156 17
+apps/docs/tests/build.integration.test.ts
+  s_c9762c81404618::t_5d5bd42f3e6768 80-84
+bunfig.toml
+  s_c9762c81404618::t_859ae9a869b677 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b93e754149b72cd02de0c14be1abda0854778edba00b06d7dfcb93a918bae628",
+  "prompts": {},
+  "sessions": {
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
