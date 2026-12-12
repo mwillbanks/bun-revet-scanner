@@ -8,7 +8,7 @@ than the entries below.
 
 ### Features
 
-- Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks locally and in CI.
+- Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
 
 ## [0.6.0] - 2026-12-12

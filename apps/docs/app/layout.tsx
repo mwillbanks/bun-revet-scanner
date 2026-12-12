@@ -16,6 +16,45 @@ export function Layout({
   canonical: string;
 }) {
   const image = new URL("assets/social-preview.png", site.url).href;
+  const structuredData =
+    pathname === sitePath("/")
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebSite",
+              name: site.name,
+              url: site.url,
+              description: site.description,
+            },
+            {
+              "@type": "SoftwareApplication",
+              name: site.name,
+              url: site.url,
+              description: site.description,
+              applicationCategory: "DeveloperApplication",
+              operatingSystem: "Cross-platform",
+            },
+          ],
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: site.name,
+              item: site.url,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: title,
+              item: canonical,
+            },
+          ],
+        };
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -41,51 +80,9 @@ export function Layout({
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={image} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
-              pathname === sitePath("/")
-                ? {
-                    "@context": "https://schema.org",
-                    "@graph": [
-                      {
-                        "@type": "WebSite",
-                        name: site.name,
-                        url: site.url,
-                        description: site.description,
-                      },
-                      {
-                        "@type": "SoftwareApplication",
-                        name: site.name,
-                        url: site.url,
-                        description: site.description,
-                        applicationCategory: "DeveloperApplication",
-                        operatingSystem: "Cross-platform",
-                      },
-                    ],
-                  }
-                : {
-                    "@context": "https://schema.org",
-                    "@type": "BreadcrumbList",
-                    itemListElement: [
-                      {
-                        "@type": "ListItem",
-                        position: 1,
-                        name: site.name,
-                        item: site.url,
-                      },
-                      {
-                        "@type": "ListItem",
-                        position: 2,
-                        name: title,
-                        item: canonical,
-                      },
-                    ],
-                  },
-            ).replaceAll("<", "\\u003c"),
-          }}
-        />
+        <script type="application/ld+json">
+          {JSON.stringify(structuredData)}
+        </script>
         <link
           rel="icon"
           href={sitePath("/assets/logo.svg")}

@@ -77,7 +77,11 @@ test("prerenders Fumadocs for root and GitHub Pages bases", async () => {
         expect(html).toContain(
           'name="robots" content="max-image-preview:large"',
         );
-        expect(html).toContain("application/ld+json");
+        const structured = html.match(
+          /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+        )?.[1];
+        expect(structured).toBeDefined();
+        expect(JSON.parse(structured!)["@context"]).toBe("https://schema.org");
         expect(html).toContain(base + "assets/client.js");
         expect(sitemap).toContain("<loc>" + url + "</loc>");
         expect(agentIndex).toContain(file);
