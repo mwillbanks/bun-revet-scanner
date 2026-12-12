@@ -1,0 +1,23 @@
+apps/security-scanner/src/code-adapter.ts
+  s_984c7f720b1461::t_181e31e5633510 20
+apps/security-scanner/src/code-adapters/betterleaks.ts
+  s_984c7f720b1461::t_ffbaabfb6182a2 24-42
+apps/security-scanner/src/code-scan.ts
+  s_984c7f720b1461::t_4183a1c413f15d 258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d74b1cd250c3737f820a789a5aed6b96e88e57bbdd17dbdd0dd089972772701c",
+  "prompts": {},
+  "sessions": {
+    "s_984c7f720b1461": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "64df5102-af38-4bbc-80cb-f0ea05f921b4",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
