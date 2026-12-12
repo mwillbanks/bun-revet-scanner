@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_c71f881777fd9f::t_99776ae4c33cce 12-22
+apps/docs/content/releases.md
+  s_c71f881777fd9f::t_c4e68651b9eea9 13-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a6dce1a27cd77f72e160c1fcbf75a1719f36534b508117574045bc375704897b",
+  "prompts": {},
+  "sessions": {
+    "s_c71f881777fd9f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2684c-eaa5-7910-bd48-7c9003750215",
+        "model": "unknown"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
