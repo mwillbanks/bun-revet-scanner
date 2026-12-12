@@ -12,6 +12,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Features
 
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age. The docs now provide focused tutorials, hook-manager recipes, theme switching, a GitHub link, a manifest, and searchable reference pages. The repository scans Bun installs, runs staged secrets and push-range code checks, and uploads SARIF from trusted main-branch CI jobs.
