@@ -7,6 +7,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Features
 
 - Add `scan --kind secrets --commits <base> [--commits-head <ref>]` to scan every outgoing commit, including secrets removed before the final revision.
