@@ -9,6 +9,17 @@ than the entries below.
 ### Features
 
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
+
+## [0.6.0] - 2026-12-12
+
+### Features
+
+- Add `scan --kind secrets --commits <base> [--commits-head <ref>]` to scan every outgoing commit, including secrets removed before the final revision.
+
+## [0.5.0] - 2026-12-11
+
+### Features
+
 - Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI.
 
 ### Bug fixes
