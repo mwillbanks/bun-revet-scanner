@@ -1,0 +1,19 @@
+apps/security-scanner/tests/cli-scan.test.ts
+  s_c9762c81404618::t_c93220c05bf176 154-158,160,166,169,176,179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48a8292c6bbfb35be470faeb3c3af29f3f607c76debd0b4e4f11f0219916c6c2",
+  "prompts": {},
+  "sessions": {
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "unknown"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
