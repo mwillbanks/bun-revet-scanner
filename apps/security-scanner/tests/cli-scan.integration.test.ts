@@ -97,6 +97,69 @@ describe("scan subcommand (git-backed)", () => {
     expect(code).toBe(1);
   });
 
+  test("--commits finds a secret removed before the final revision", async () => {
+    const root = project();
+    initGit(root);
+    commitFile(root, "a.ts", "export const a = 1;\n");
+    const base = git(root, "rev-parse", "HEAD").trim();
+    commitFile(
+      root,
+      "token.txt",
+      `token = ${"ghp_" + "pBqdYbQhVZ7eYk5WmR9fN2xC8aL4tS6uJ3zK"}\n`,
+    );
+    rmSync(join(root, "token.txt"));
+    git(root, "add", "-u");
+    git(root, "commit", "-q", "-m", "remove token");
+    const head = git(root, "rev-parse", "HEAD").trim();
+    expect(
+      await main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--changed",
+          base,
+          "--changed-head",
+          head,
+        ],
+        root,
+      ),
+    ).toBe(0);
+    expect(
+      await main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--commits",
+          base,
+          "--commits-head",
+          head,
+          "--download-binaries",
+          "--format",
+          "json",
+        ],
+        root,
+      ),
+    ).toBe(1);
+    expect(
+      await main(
+        [
+          "scan",
+          "--kind",
+          "secrets",
+          "--commits",
+          head,
+          "--commits-head",
+          head,
+          "--format",
+          "json",
+        ],
+        root,
+      ),
+    ).toBe(0);
+  });
+
   test("materializeStagedSnapshot captures index content, not the working tree", async () => {
     const root = project();
     initGit(root);

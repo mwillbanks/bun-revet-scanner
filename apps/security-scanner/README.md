@@ -36,6 +36,9 @@ bun run bun-revet-scanner scan --kind code
 # Changed files only (merge-base semantics)
 bun run bun-revet-scanner scan --kind secrets --changed main
 
+# Every commit since the remote base (catches secrets later removed)
+bun run bun-revet-scanner scan --kind secrets --commits origin/main
+
 # Explicit file list (used by pre-commit hooks)
 bun run bun-revet-scanner scan --kind code --files "$(printf 'src/a.ts\nsrc/b.ts')"
 
@@ -50,8 +53,9 @@ Options:
 
 - `--kind secrets|code|deps` — the scan kind (required).
 - `--changed <base>` — scan only files changed since `<base>` (merge-base semantics, excludes deleted files); `--changed-head <ref>` sets the diff head instead of `HEAD` and requires `--changed`.
+- `--commits <base>` — scan every commit after `<base>` through `HEAD` for secrets with Betterleaks; `--commits-head <ref>` selects another head. This mode requires Betterleaks as the only enabled secret adapter and cannot combine with file selectors.
 - `--files <list>` — scan an explicit newline-separated file list.
-- `--staged` — scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
+- `--staged` — scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--commits`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
 - `--format sarif|json|both` — output format (default `both`).
 - `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
 - `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning; it is a no-op for `--kind deps`.

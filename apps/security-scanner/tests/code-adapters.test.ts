@@ -75,6 +75,24 @@ describe("betterleaks adapter", () => {
     expect(result.findings[0]?.severity).toBeDefined();
   });
 
+  test("scans every commit in a range without shell interpolation", async () => {
+    const { calls, spawn } = spawnWith(SARIF);
+    await betterleaks.scan(
+      {
+        ...baseInput,
+        commitRange: { base: "a".repeat(40), head: "b".repeat(40) },
+      },
+      ctx(spawn),
+      baseInput.signal,
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("git");
+    expect(calls[0]).toContain(
+      `--log-opts=${"a".repeat(40)}..${"b".repeat(40)}`,
+    );
+    expect(calls[0]).not.toContain("dir");
+  });
+
   test("empty SARIF yields empty findings and complete", async () => {
     const { spawn } = spawnWith({ version: "2.1.0", runs: [{ results: [] }] });
     const result = await betterleaks.scan(

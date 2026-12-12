@@ -7,6 +7,12 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Features
+
+- Add `scan --kind secrets --commits <base> [--commits-head <ref>]` to scan every outgoing commit, including secrets removed before the final revision.
+
+The CLI resolves both references to commit IDs before invoking Betterleaks. It rejects incompatible file selectors and other enabled secret adapters.
+
 ## [0.5.0] - 2026-12-11
 
 ### Features

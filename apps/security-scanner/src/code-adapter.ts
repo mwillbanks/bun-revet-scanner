@@ -17,6 +17,7 @@ export interface CodeScanFinding {
 export interface CodeScanInput {
   repoRoot: string;
   files?: string[];
+  commitRange?: { base: string; head: string };
   signal: AbortSignal;
   spawn?: (
     argv: string[],
