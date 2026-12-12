@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Features
 
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age.
