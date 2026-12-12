@@ -255,6 +255,7 @@ export async function scanCode(
         {
           repoRoot: input.repoRoot,
           ...(scanFiles ? { files: scanFiles } : {}),
+          ...(input.commitRange ? { commitRange: input.commitRange } : {}),
           signal: abort.signal,
           ...(input.spawn ? { spawn: input.spawn } : {}),
         },
