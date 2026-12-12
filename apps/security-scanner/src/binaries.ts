@@ -117,6 +117,190 @@ export const PINNED_BINARIES: Record<string, Record<string, BinarySpec>> = {
       format: "raw",
     },
   },
+  kingfisher: {
+    "darwin-arm64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-darwin-arm64.tgz",
+      sha256:
+        "4327402e4a8371ecef1c75436e7826f7f31ba03982c37a11e6f005ead5e7fde3",
+      format: "tar.gz",
+    },
+    "darwin-x64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-darwin-x64.tgz",
+      sha256:
+        "1d02998b174f5433d38c1dad871aeca3ad1c94fdc28eae932d36a2609e60653e",
+      format: "tar.gz",
+    },
+    "linux-arm64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-linux-arm64.tgz",
+      sha256:
+        "a1f9fc8adeac15dfda9925f92335eba1844a74b7cf4200c07c4d758fd1284d66",
+      format: "tar.gz",
+    },
+    "linux-x64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-linux-x64.tgz",
+      sha256:
+        "a2cbdddbff5d5e779ede609af477ddc517632f7cbc8dd9269b4bb4475f60e0f0",
+      format: "tar.gz",
+    },
+    "win32-arm64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-windows-arm64.zip",
+      sha256:
+        "b1f3bfbcfbf3b34190544daf5d2755f59c3d89eab6e06b31dbe5adf514e171b4",
+      format: "zip",
+    },
+    "win32-x64": {
+      tool: "kingfisher",
+      version: "2.22.0",
+      url: "https://github.com/mongodb/kingfisher/releases/download/v2.22.0/kingfisher-windows-x64.zip",
+      sha256:
+        "e0a46b8971a265b0a1698cbcce00e1925ad72c051cf56cfef219670dbc4c4b09",
+      format: "zip",
+    },
+  },
+  trufflehog: {
+    "darwin-x64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_darwin_amd64.tar.gz",
+      sha256:
+        "928cb350c72861077e1e05cca1570513418c54ad22a4fd61141f9fc97634c62f",
+      format: "tar.gz",
+    },
+    "darwin-arm64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_darwin_arm64.tar.gz",
+      sha256:
+        "baf7600403c029adcaabbc7efd262c5e26b7c654fb88d7334eb56682aaa2f000",
+      format: "tar.gz",
+    },
+    "linux-x64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz",
+      sha256:
+        "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69",
+      format: "tar.gz",
+    },
+    "linux-arm64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_arm64.tar.gz",
+      sha256:
+        "017b4f2124199c164579caff85c07839be1c79f6e5908b0f1dd3bccc775c6452",
+      format: "tar.gz",
+    },
+    "win32-x64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_windows_amd64.tar.gz",
+      sha256:
+        "c09bf4660d3d38adb270932bb5cd58ee572867b315cf70dccfe3d217654016ea",
+      format: "tar.gz",
+    },
+    "win32-arm64": {
+      tool: "trufflehog",
+      version: "3.100.1",
+      url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_windows_arm64.tar.gz",
+      sha256:
+        "cc7014d631b900836db8fc0892aa4dd4dc5a8674240ecc50185d740948935ed4",
+      format: "tar.gz",
+    },
+  },
+  bearer: {
+    "darwin-x64": {
+      tool: "bearer",
+      version: "2.1.3",
+      url: "https://github.com/Bearer/bearer/releases/download/v2.1.3/bearer_2.1.3_darwin_amd64.tar.gz",
+      sha256:
+        "d16d67f906c22f0c25f08c380704ce0fd4fc231c1b00b10bc0a73a69bbfab5a0",
+      format: "tar.gz",
+    },
+    "darwin-arm64": {
+      tool: "bearer",
+      version: "2.1.3",
+      url: "https://github.com/Bearer/bearer/releases/download/v2.1.3/bearer_2.1.3_darwin_arm64.tar.gz",
+      sha256:
+        "927ce356022a15dcf9a7a61fefe33335d62bbec2014fc63e7114f348aeba4f7d",
+      format: "tar.gz",
+    },
+    "linux-x64": {
+      tool: "bearer",
+      version: "2.1.3",
+      url: "https://github.com/Bearer/bearer/releases/download/v2.1.3/bearer_2.1.3_linux_amd64.tar.gz",
+      sha256:
+        "974d4ad7bb71bc578675684d444e345e8fbad91c85557aac035406ef5cc04c68",
+      format: "tar.gz",
+    },
+    "linux-arm64": {
+      tool: "bearer",
+      version: "2.1.3",
+      url: "https://github.com/Bearer/bearer/releases/download/v2.1.3/bearer_2.1.3_linux_arm64.tar.gz",
+      sha256:
+        "93e340650311d4129689a25e7063dd146bcda2e33d22adf15ffba5fc8b112260",
+      format: "tar.gz",
+    },
+  },
+  uv: {
+    "darwin-arm64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-aarch64-apple-darwin.tar.gz",
+      sha256:
+        "698daab0890891db80485b6f400c1952b322c651f0a2a0213ce933da91e6a368",
+      format: "tar.gz",
+    },
+    "darwin-x64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-apple-darwin.tar.gz",
+      sha256:
+        "6d070845aa31c6733cc1e6e1900ffbbbfbaad6069a5a52a6ce5f745f179c9c3b",
+      format: "tar.gz",
+    },
+    "linux-arm64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-aarch64-unknown-linux-gnu.tar.gz",
+      sha256:
+        "491d65a789c851fd4c05d7bcd053086bcfd0c949f4bacf80dff267da2d2b16bc",
+      format: "tar.gz",
+    },
+    "linux-x64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-unknown-linux-gnu.tar.gz",
+      sha256:
+        "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595",
+      format: "tar.gz",
+    },
+    "win32-arm64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-aarch64-pc-windows-msvc.zip",
+      sha256:
+        "9324c585d3f3def97fb20f5964bb30c10356243dc814c334e2b053e40ce3078f",
+      format: "zip",
+    },
+    "win32-x64": {
+      tool: "uv",
+      version: "0.13.14",
+      url: "https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-pc-windows-msvc.zip",
+      sha256:
+        "6590eab7ee7abf178b34ac8213e3b9ecff61c79c04a4f84cc381481cd0269113",
+      format: "zip",
+    },
+  },
 };
 
 const SUPPORTED_PLATFORMS = new Set(["linux", "darwin", "win32"]);
@@ -306,6 +490,10 @@ export function binaryPath(
   arch: string = process.arch,
 ): string | undefined {
   const key = platformArch(platform, arch);
+  if (tool === "semgrep" || tool === "codex-security") {
+    const target = managedTarget(tool, cacheDir(env, platform), platform);
+    return managedVerified(target, tool) ? target : undefined;
+  }
   const spec = key ? PINNED_BINARIES[tool]?.[key] : undefined;
   if (!spec) return undefined;
   const dir = joinFor(
@@ -404,12 +592,138 @@ async function defaultExtract(
   throw new Error(`Binary ${binaryName} not found in archive`);
 }
 
+const MANAGED_VERSIONS = {
+  semgrep: "1.188.0",
+  "codex-security": "0.13.0",
+} as const;
+
+function managedTarget(
+  tool: keyof typeof MANAGED_VERSIONS,
+  cache: string,
+  platform: string,
+): string {
+  const dir = join(cache, "bin", tool, MANAGED_VERSIONS[tool]);
+  if (tool === "semgrep")
+    return join(dir, platform === "win32" ? "semgrep.exe" : "semgrep");
+  return join(
+    dir,
+    "node_modules",
+    "@openai",
+    "codex-security",
+    "bin",
+    "codex-security.mjs",
+  );
+}
+
+function managedVerified(
+  target: string,
+  tool: keyof typeof MANAGED_VERSIONS,
+): boolean {
+  try {
+    const [sha, version] = readFileSync(`${target}.sha256`, "utf8")
+      .trim()
+      .split("\n");
+    return (
+      version === MANAGED_VERSIONS[tool] &&
+      sha === sha256Of(readFileSync(target))
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function installManagedBinary(
+  tool: keyof typeof MANAGED_VERSIONS,
+  options: DownloadOptions,
+): Promise<string> {
+  const platform = options.platform ?? process.platform;
+  const cache = options.cacheDir ?? cacheDir(process.env, platform);
+  const target = managedTarget(tool, cache, platform);
+  if (managedVerified(target, tool)) return target;
+  const dir = join(cache, "bin", tool, MANAGED_VERSIONS[tool]);
+  await removeCachePath(dir);
+  await ensureCacheDir(dir);
+  let argv: string[];
+  let env = { ...process.env };
+  if (tool === "semgrep") {
+    const uv = await downloadBinary("uv", options);
+    env = {
+      ...env,
+      UV_TOOL_BIN_DIR: dir,
+      UV_TOOL_DIR: join(dir, "tools"),
+      UV_PYTHON_INSTALL_DIR: join(cache, "python"),
+      UV_CACHE_DIR: join(cache, "uv-cache"),
+    };
+    argv = [
+      uv,
+      "tool",
+      "install",
+      `semgrep==${MANAGED_VERSIONS.semgrep}`,
+      "--python",
+      "3.12",
+      "--managed-python",
+      "--no-config",
+      "--index",
+      "https://pypi.org/simple",
+    ];
+  } else {
+    await Bun.write(
+      join(dir, "package.json"),
+      JSON.stringify({
+        private: true,
+        dependencies: {
+          "@openai/codex-security": MANAGED_VERSIONS["codex-security"],
+        },
+      }),
+    );
+    argv = [
+      process.execPath,
+      "install",
+      "--cwd",
+      dir,
+      "--production",
+      "--ignore-scripts",
+      "--no-progress",
+      "--registry",
+      "https://registry.npmjs.org",
+    ];
+  }
+  const run =
+    options.runInstaller ??
+    (async (
+      command: string[],
+      environment: Record<string, string | undefined>,
+    ) => {
+      const proc = Bun.spawn(command, {
+        cwd: dir,
+        env: environment,
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      return proc.exited;
+    });
+  const exitCode = await run(argv, env);
+  if (exitCode !== 0 || !existsSync(target)) {
+    await removeCachePath(dir);
+    throw new Error(`Failed to install ${tool} ${MANAGED_VERSIONS[tool]}`);
+  }
+  await Bun.write(
+    `${target}.sha256`,
+    `${sha256Of(await readFile(target))}\n${MANAGED_VERSIONS[tool]}\n`,
+  );
+  return target;
+}
+
 export interface DownloadOptions {
   fetch?: (url: string) => Promise<Response>;
   cacheDir?: string;
   platform?: string;
   arch?: string;
   expectedSha256?: string;
+  runInstaller?: (
+    argv: string[],
+    env: Record<string, string | undefined>,
+  ) => Promise<number>;
   extract?: (
     archive: Buffer,
     destDir: string,
@@ -422,6 +736,8 @@ export async function downloadBinary(
   tool: string,
   options: DownloadOptions = {},
 ): Promise<string> {
+  if (tool === "semgrep" || tool === "codex-security")
+    return installManagedBinary(tool, options);
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
   const key = platformArch(platform, arch);

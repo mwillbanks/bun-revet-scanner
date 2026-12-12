@@ -73,7 +73,7 @@ timeout_ms = 10000
 
 Secret adapters run in-process (not in a worker) and implement the code-scan adapter shape: `scan(input, context, signal)` where `input` is `{ repoRoot, files?, signal, spawn? }`, `context` is `{ options, spawn? }`, and the result is `{ findings, sarif, complete }`. Each finding needs `tool`, `ruleId`, `file`, and `description`, with optional `severity`, `line`, `column`, `endLine`, `endColumn`, and `url`. The scanner rebuilds the emitted SARIF from the findings, so populate `findings` rather than relying on the `sarif` field.
 
-The built-in secret scanners are `betterleaks` (default), `kingfisher`, and `trufflehog` settings; only betterleaks ships a built-in implementation today (see [Secret scanning](secrets.md)). A custom adapter's name may not reuse those built-in names.
+The built-in secret scanners are `betterleaks` (default), `kingfisher`, and `trufflehog` (see [Secret scanning](secrets.md)). A custom adapter's name may not reuse those built-in names.
 
 ## Code-scanning adapters
 
@@ -89,12 +89,12 @@ timeout_ms = 10000
 
 Code adapters use the same in-process `scan(input, context, signal)` contract as secret adapters, with the same finding shape. The `spawn` helper in the input/context runs a command with the scan signal attached; adapters that shell out to a tool (as the built-in betterleaks and opengrep adapters do) should use it so cancellation and timeouts reach the child process.
 
-Only opengrep ships a built-in implementation today; `semgrep`, `bearer`, and `codex-security` settings are recognized but have no built-in runner (see [Code scanning](code.md)).
+The built-in code scanners are `opengrep` (default), `semgrep`, `bearer`, and `codex-security` (see [Code scanning](code.md)).
 
 ## Choosing timeouts
 
 - Dependency providers: `timeout_ms` may be at most 5000 ms, and each provider also runs inside the shared scan budget (`global_timeout_ms`, five seconds by default), so the effective deadline is whichever expires first. A custom provider defaults to 2000 ms. Keep individual timeouts inside the global budget so fallback stages still have time to run.
-- Secret/code adapters: `timeout_ms` ranges up to 60000 ms, defaulting to 30000 ms for OpenGrep, 10000 ms for other built-ins, and 2000 ms for custom entries. The timeout is hard: the scan races the adapter against expiry, aborts its signal, and treats it as failed even if the adapter ignores cancellation.
+- Secret/code adapters: `timeout_ms` ranges up to 600000 ms, defaulting to 30000 ms for OpenGrep, 600000 ms for Codex Security, 10000 ms for other built-ins, and 2000 ms for custom entries. The timeout is hard: the scan races the adapter against expiry, aborts its signal, and treats it as failed even if the adapter ignores cancellation.
 
 ## Failure and coverage semantics
 

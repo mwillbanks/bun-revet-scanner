@@ -9,6 +9,7 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Features
 
+- Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins. Kingfisher and TruffleHog scan selected files without live secret validation. Semgrep uses registry security rules, Bearer combines per-file SARIF, and Codex Security exports SARIF from a private temporary report directory. Enabled built-ins download at runtime through the CLI or GitHub Action; Codex Security also requires credentials and sends source to its configured model provider.
 - Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI. See [installed-scanner setup](setup.md#use-the-installed-scanner) for checkout, install, and CLI compatibility requirements.
 
 ### Bug fixes

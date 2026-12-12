@@ -242,12 +242,12 @@ describe("scan documentation", () => {
     // Changed-files mode checks out full history; full scans stay depth 1.
     expect(action).toContain("fetch-depth: ${{ inputs.base == '' && 1 || 0 }}");
     // Full refs are normalized before fetching (refs/heads/main -> main),
-    // Remote-tracking branches resolve before a fetch, and the
-    // download flag is skipped for alternative/custom-only configs.
+    // Remote-tracking branches resolve before a fetch. The CLI selects
+    // enabled built-ins, so the action always forwards the download flag.
     expect(action).toContain('base_branch="${INPUT_BASE#refs/heads/}"');
     expect(action).not.toContain("+refs/heads/$INPUT_BASE");
     expect(action).toContain('"origin/$base_branch^{commit}"');
-    expect(action).toContain("grep -Eq 'betterleaks|opengrep'");
+    expect(action).not.toContain("grep -Eq");
     // Marketplace description (<125 chars) and per-input defaults.
     expect(parsed.description).toBe(
       "Scan code, secrets, and dependencies and upload SARIF results to GitHub code scanning.",

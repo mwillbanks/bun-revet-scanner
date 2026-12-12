@@ -47,6 +47,120 @@ async function tarGzOf(member: string, content: string) {
   return readFile(join(root, "archive.tar.gz"));
 }
 
+describe("alternative scanner downloads", () => {
+  test("pins native release assets for supported hosts", () => {
+    for (const tool of ["kingfisher", "trufflehog", "bearer"]) {
+      for (const key of [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+      ]) {
+        const spec = PINNED_BINARIES[tool]?.[key];
+        expect(spec?.tool).toBe(tool);
+        expect(spec?.sha256).toMatch(/^[a-f0-9]{64}$/);
+        expect(spec?.url).toStartWith("https://github.com/");
+      }
+    }
+  });
+
+  test("installs and resolves managed Codex Security without reinstalling a verified cache", async () => {
+    const root = await tmp();
+    const cache = join(root, "bun-revet-scanner");
+    let calls = 0;
+    let invocation: string[] = [];
+    const options = {
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      runInstaller: async (argv: string[]) => {
+        calls++;
+        invocation = argv;
+        const target = join(
+          cache,
+          "bin",
+          "codex-security",
+          "0.13.0",
+          "node_modules",
+          "@openai",
+          "codex-security",
+          "bin",
+          "codex-security.mjs",
+        );
+        await mkdir(dirname(target), { recursive: true });
+        await Bun.write(target, "codex-security executable");
+        return 0;
+      },
+    };
+    const first = await downloadBinary("codex-security", options);
+    expect(invocation).toContain("--ignore-scripts");
+    expect(
+      JSON.parse(
+        await readFile(
+          join(cache, "bin", "codex-security", "0.13.0", "package.json"),
+          "utf8",
+        ),
+      ).dependencies["@openai/codex-security"],
+    ).toBe("0.13.0");
+    expect(
+      binaryPath("codex-security", { XDG_CACHE_HOME: root }, "linux", "x64"),
+    ).toBe(first);
+    expect(await downloadBinary("codex-security", options)).toBe(first);
+    expect(calls).toBe(1);
+    await Bun.write(first, "tampered");
+    expect(
+      binaryPath("codex-security", { XDG_CACHE_HOME: root }, "linux", "x64"),
+    ).toBeUndefined();
+    await downloadBinary("codex-security", options);
+    expect(calls).toBe(2);
+  });
+
+  test("installs Semgrep through pinned uv and a managed Python", async () => {
+    const root = await tmp();
+    const cache = join(root, "bun-revet-scanner");
+    const archive = Buffer.from("verified uv archive");
+    let invocation: string[] = [];
+    let environment: Record<string, string | undefined> = {};
+    const target = await downloadBinary("semgrep", {
+      cacheDir: cache,
+      platform: "linux",
+      arch: "x64",
+      expectedSha256: sha256(archive),
+      fetch: async () => new Response(archive),
+      extract: async (_bytes, dir) => {
+        await Bun.write(join(dir, "uv"), "uv executable");
+      },
+      runInstaller: async (argv, env) => {
+        invocation = argv;
+        environment = env;
+        await Bun.write(
+          join(cache, "bin", "semgrep", "1.188.0", "semgrep"),
+          "semgrep executable",
+        );
+        return 0;
+      },
+    });
+    expect(invocation).toContain("semgrep==1.188.0");
+    expect(invocation).toContain("--managed-python");
+    expect(environment.UV_TOOL_BIN_DIR).toBe(dirname(target));
+    expect(
+      binaryPath("semgrep", { XDG_CACHE_HOME: root }, "linux", "x64"),
+    ).toBe(target);
+  });
+
+  test("fails closed when a managed installer does not produce its executable", async () => {
+    const root = await tmp();
+    await expect(
+      downloadBinary("codex-security", {
+        cacheDir: root,
+        platform: "linux",
+        arch: "x64",
+        runInstaller: async () => 0,
+      }),
+    ).rejects.toThrow("Failed to install codex-security");
+  });
+});
+
 describe("binaryPath", () => {
   test("returns undefined when the binary is not downloaded", () => {
     expect(

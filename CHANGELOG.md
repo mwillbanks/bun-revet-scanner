@@ -8,6 +8,7 @@ than the entries below.
 
 ### Features
 
+- Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
 - Add `use-installed-scanner` to the GitHub Action to use a trusted, lockfile-pinned workspace CLI.
 
 ### Bug fixes

@@ -23,7 +23,7 @@ Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`) and 
 
 Configuration lives in `revet-scanner.toml`, with per-kind sections `[secret_scanning]` and `[code_scanning]` for the secret and code adapters and policies. Settings from the `revetScanner` object in `package.json` provide defaults that `revet-scanner.toml` overrides; `REVET_SCANNER_*` environment variables override both for the settings they support (for example `REVET_SCANNER_FAIL_MODE`). By default, incomplete dependency-provider coverage produces a diagnostic without hiding known advisories; set `fail_mode = "closed"` to require coverage. Bun stops for fatal advisories and also stops for warn advisories in a noninteractive install.
 
-Only eligible public npm coordinates go to dependency providers. Secret and code scans run locally; the only output that leaves your machine is the SARIF or JSON report you choose to publish. Keep Bun's minimum release age and lifecycle-script trust settings enabled where appropriate. Telemetry is off unless configured. For full configuration, see the [documentation](https://mwillbanks.github.io/bun-revet-scanner/).
+Only eligible public npm coordinates go to dependency providers. Betterleaks, Kingfisher, TruffleHog, OpenGrep, and Bearer scan local files. Semgrep retrieves its default security rules from its registry; Codex Security sends source to its configured model provider when explicitly enabled and requires its CLI and credentials. Keep Bun's minimum release age and lifecycle-script trust settings enabled where appropriate. Telemetry is off unless configured. For full configuration, see the [documentation](https://mwillbanks.github.io/bun-revet-scanner/).
 
 ## Scan
 
@@ -54,7 +54,7 @@ Options:
 - `--staged` — scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
 - `--format sarif|json|both` — output format (default `both`).
 - `--output <path>` — write SARIF (and the JSON document, with `--format json`) to `<path>` instead of stdout.
-- `--download-binaries` — download the pinned default binary for the kind (`betterleaks` for secrets, `opengrep` for code) before scanning; it is a no-op for `--kind deps`.
+- `--download-binaries` — download enabled built-in scanners before scanning; it is a no-op for `--kind deps`.
 - `--fail-on-findings` / `--no-fail-on-findings` — fail the command on fatal findings (default: fail).
 - `--no-custom-adapters` — reject enabled custom adapters.
 
@@ -83,7 +83,7 @@ enabled = true
 timeout_ms = 10000
 ```
 
-Secrets adapters: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`. Code adapters: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`. Custom adapters load from a module path and must export `{ adapter: { scan(...) } }`.
+Secrets adapters: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`. Code adapters: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`. All named alternatives have built-in runners. Use `--download-binaries` to install enabled built-ins, or provide CLIs on `PATH`. Custom adapters load from a module path and must export `{ adapter: { scan(...) } }`.
 
 ### Hooks
 
@@ -99,7 +99,7 @@ The pre-commit hook scans the staged content (via `--staged`, so it sees exactly
 
 ## GitHub Action
 
-A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle's own dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled (never the consuming repo's), checks out full history when `base` is set (depth 1 otherwise) and unshallows/fetches the `base` ref in the scan step when needed, requests the pinned binaries by default (`download-binaries: "true"`, skipped when `revet-scanner.toml` enables only alternative/custom adapters), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
+A reusable composite action ships in this repository at `action.yml`. It checks out the repo, installs Bun, installs the action bundle dependencies under `$GITHUB_ACTION_PATH` with lifecycle scripts disabled, and fetches full history when `base` is set. It downloads enabled built-in scanners by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`:
 
 ```yaml
 uses: mwillbanks/bun-revet-scanner@v0
