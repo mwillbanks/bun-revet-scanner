@@ -1,0 +1,77 @@
+apps/security-scanner/tests/cli-scan.test.ts
+  s_c71f881777fd9f::t_d99a4631df2849 648-684
+  s_c71f881777fd9f::t_8d8d44f3e93afd 646-647
+  s_c71f881777fd9f::t_43493797ce0be2 685-687
+  s_c71f881777fd9f::t_3ca76455af05bf 688-690
+apps/security-scanner/tests/code-alternatives.test.ts
+  s_c71f881777fd9f::t_20e2f89037946b 9-49,51-73,86-138,160,162-164,217,219-243
+  s_c71f881777fd9f::t_b3b45f012886c4 188-201
+  s_c71f881777fd9f::t_bfbca1ecef9f42 74-85,142-153
+  s_c71f881777fd9f::t_10f77f3a27bd26 1-8,50,139-141,154-159,161,165-187,202-216,218,244-248
+apps/security-scanner/src/code-adapters/alternatives.ts
+  s_c71f881777fd9f::t_20e2f89037946b 36-94,131-172
+  s_c71f881777fd9f::t_6a2683fde2c4c9 108-113,117,119-122
+  s_c71f881777fd9f::t_bfbca1ecef9f42 25-28,114-116
+  s_21ecfa10cd6d61::t_8ba967370f016e 1-24,29-35,95-107,118,123-130,173-185
+apps/security-scanner/tests/binaries.test.ts
+  s_c71f881777fd9f::t_d99a4631df2849 53-84,86,89,93,105-160
+  s_c71f881777fd9f::t_b3b45f012886c4 97-104
+  s_c71f881777fd9f::t_38c8ecacca1ee2 50-52,85,87-88,90-92,94-96,161-163
+apps/security-scanner/src/binaries.ts
+  s_c71f881777fd9f::t_b3b45f012886c4 674-676
+  s_c71f881777fd9f::t_d99a4631df2849 121-303,493-496,595-610,615-660,662-673,677-716,723-726
+  s_c71f881777fd9f::t_d11afd38bebf27 120,611-614,661,739-740
+apps/security-scanner/src/code-adapters/index.ts
+  s_c71f881777fd9f::t_20e2f89037946b 3-9
+  s_c71f881777fd9f::t_4fe20893566c41 16-17,30
+apps/security-scanner/README.md
+  s_c71f881777fd9f::t_4e3f27abc1c82b 26,57,86,102
+apps/security-scanner/src/config.ts
+  s_21ecfa10cd6d61::t_fbdb0b7236513c 233,239,245
+CHANGELOG.md
+  s_c71f881777fd9f::t_8a63263430ab12 11
+action.yml
+  s_c71f881777fd9f::t_07c995c4d4f800 25,147
+apps/docs/content/configuration.md
+  s_c71f881777fd9f::t_c923d91a759d7d 143,190
+apps/docs/content/plugins.md
+  s_c71f881777fd9f::t_8f8bd3ba9bec78 76,92,97
+apps/docs/content/releases.md
+  s_c71f881777fd9f::t_8ded3813daa173 12
+apps/docs/content/scanning/code.md
+  s_c71f881777fd9f::t_4f6839752f1b5c 24,26,66
+apps/docs/content/scanning/secrets.md
+  s_c71f881777fd9f::t_8e60fbbfe19922 23,25,65
+apps/docs/tests/docs.test.ts
+  s_c71f881777fd9f::t_e3f20a8df40ae2 245-246,250
+apps/security-scanner/src/cli.ts
+  s_c71f881777fd9f::t_1c2f4b69bb2cf7 906-907,909-913
+apps/security-scanner/src/code-adapters/shared.ts
+  s_c71f881777fd9f::t_1ba685fe9b673b 26-30
+apps/security-scanner/src/code-scan.ts
+  s_c71f881777fd9f::t_1d2812f9734dd7 195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "daab08ab2e27a5636cd6ad79bda373b4a15b9b98824ce0b91d77d69e35f5bb84",
+  "prompts": {},
+  "sessions": {
+    "s_21ecfa10cd6d61": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "cf6c44ff-bfb8-40b8-9f38-3e210cc716e3",
+        "model": "headless"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_c71f881777fd9f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2684c-eaa5-7910-bd48-7c9003750215",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
