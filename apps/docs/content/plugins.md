@@ -1,3 +1,8 @@
+---
+title: "Plugins"
+description: "Build trusted dependency providers and code or secret scanning adapters with the Bun Revet Scanner plugin APIs."
+---
+
 # Plugins
 
 All three scanners share one plugin style. You enable a plugin explicitly in `revet-scanner.toml`, naming a module and optional options; the scanner loads that module, gives it a deadline, and evaluates its result through the configured policy. A plugin only runs when it is enabled and referenced by the policy.
@@ -6,7 +11,7 @@ All three scanners share one plugin style. You enable a plugin explicitly in `re
 
 Each custom entry needs a unique `name` (it must not collide with a built-in adapter name), a `module`, `enabled = true`, and optionally `timeout_ms`, `batch_size`, `retries`, and an `options` table. The module must be a local path or an npm import, not a URL. Relative module paths resolve against the project root.
 
-Your module exports an object with a `scan` function — as a named `adapter` export (required for dependency providers, also accepted for secret/code adapters) or, for secret/code adapters, as the default export:
+Your module exports an object with a `scan` function—as a named `adapter` export (required for dependency providers, also accepted for secret/code adapters) or, for secret/code adapters, as the default export:
 
 ```ts
 export const adapter = {
@@ -45,7 +50,7 @@ import type { Adapter } from "@mwillbanks/bun-revet-scanner/adapter";
 export const adapter: Adapter = {
   async scan(packages, context, signal) {
     signal.throwIfAborted();
-    // packages: { name, version }[] — use context.fetch for HTTPS
+    // packages: { name, version }[]—use context.fetch for HTTPS
     // requests and context.options for the configured options table.
     return { findings: [], complete: packages.length === 0 };
   },

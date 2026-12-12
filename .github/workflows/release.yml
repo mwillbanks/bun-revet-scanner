@@ -34,18 +34,18 @@ jobs:
         run: |
           releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq length)"
           printf 'bootstrapped=%s\n' "$releases" >> "$GITHUB_OUTPUT"
-      - uses: googleapis/release-please-action@v5.0.0
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         if: steps.candidate.outputs.bootstrapped == '1'
         id: release
         with:
           skip-github-pull-request: true
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: >-
           steps.candidate.outputs.bootstrapped == '1' &&
           steps.release.outputs['apps/security-scanner--release_created'] != 'true'
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: >-
           steps.candidate.outputs.bootstrapped == '1' &&
           steps.release.outputs['apps/security-scanner--release_created'] != 'true'
@@ -82,12 +82,12 @@ jobs:
         run: |
           [[ $RELEASE_TAG =~ ^bun-revet-scanner-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           printf 'tag=%s\n' "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ format('refs/tags/{0}', steps.check.outputs.tag) }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
       - name: Verify tag and render reviewed notes
@@ -99,7 +99,7 @@ jobs:
       - run: bun run verify
         env:
           REVET_PACK_OUTPUT: ${{ runner.temp }}/bun-revet-scanner.tgz
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: qualified-release
           path: |
@@ -117,10 +117,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qualified-release
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26.13.1
           registry-url: https://registry.npmjs.org
@@ -149,7 +149,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qualified-release
       - env:

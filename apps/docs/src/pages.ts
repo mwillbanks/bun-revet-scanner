@@ -4,13 +4,12 @@ export const site = {
   repository: "https://github.com/mwillbanks/bun-revet-scanner",
   npm: "https://www.npmjs.com/package/@mwillbanks/bun-revet-scanner",
   description:
-    "Bun-native security scanner for install-time npm dependency checks, secret detection, and static code analysis. Run scans locally or in CI and export SARIF.",
+    "Scan Bun dependencies before installation, find exposed secrets and risky code, and export SARIF for local and CI security checks.",
 } as const;
 
 export interface DocsPage {
   slug: string;
   title: string;
-  description: string;
   file: string;
   section: string;
 }
@@ -18,114 +17,93 @@ export interface DocsPage {
 export const pages: readonly DocsPage[] = [
   {
     slug: "",
-    title: "Overview",
+    title: "Bun Revet Scanner | Dependency, Secret & Code Scanning",
     file: "index.md",
     section: "Start",
-    description: site.description,
   },
   {
     slug: "setup",
-    title: "Installation",
+    title: "Install Bun Revet Scanner | Setup & First Scan",
     file: "setup.md",
-    section: "Start",
-    description:
-      "Install and configure Bun Revet Scanner for npm dependency checks, secret scanning, and code scanning with Bun, git hooks, or GitHub Actions.",
+    section: "Tutorial",
+  },
+  {
+    slug: "hooks",
+    title: "Git Hooks for Secret & Code Scanning | Revet Scanner",
+    file: "hooks.md",
+    section: "How-to",
   },
   {
     slug: "scanning/dependencies",
-    title: "Dependency scanning",
-    description:
-      "Screen public npm packages during Bun installs or scan a lockfile on demand. Configure which dependency findings block installation.",
+    title: "Bun Dependency Scanning | Revet Scanner",
     file: "scanning/dependencies.md",
-    section: "Scanning",
+    section: "How-to",
   },
   {
     slug: "providers",
-    title: "Dependency providers",
-    description:
-      "Choose Socket, OSV, and npm audit for Bun dependency screening. Configure provider ordering, fallback, coverage requirements, and timeouts.",
+    title: "Dependency Providers & Fallbacks | Revet Scanner",
     file: "providers.md",
-    section: "Scanning",
+    section: "Reference",
   },
   {
     slug: "scanning/secrets",
-    title: "Secret scanning",
-    description:
-      "Find exposed credentials with Bun Revet Scanner and Betterleaks. Scan a repository, staged files, or pull request changes and export SARIF.",
+    title: "Secret Scanning for Git & CI | Revet Scanner",
     file: "scanning/secrets.md",
-    section: "Scanning",
+    section: "How-to",
   },
   {
     slug: "scanning/code",
-    title: "Code scanning",
-    description:
-      "Run static application security testing (SAST) with OpenGrep, configure an alternative adapter, and report findings in SARIF for GitHub code scanning.",
+    title: "SAST & Code Scanning | Revet Scanner",
     file: "scanning/code.md",
-    section: "Scanning",
+    section: "How-to",
   },
   {
     slug: "configuration",
-    title: "Configuration",
-    description:
-      "Configure Bun Revet Scanner with revet-scanner.toml, package.json, and environment variables for dependency, secret, and code scans.",
+    title: "Scanner Configuration & CLI Options | Revet Scanner",
     file: "configuration.md",
-    section: "Configuration",
+    section: "Reference",
   },
   {
     slug: "policy",
-    title: "Policy and CI",
-    description:
-      "Choose which security findings fail a scan, configure dependency provider coverage, and enforce scanning policy in Bun installs and CI.",
+    title: "Security Scan Policy & CI Gates | Revet Scanner",
     file: "policy.md",
-    section: "Configuration",
+    section: "Reference",
   },
   {
     slug: "privacy",
-    title: "Privacy",
-    description:
-      "See which dependency metadata goes to providers, how code and secret scans handle repository data, and what optional telemetry records.",
+    title: "Privacy & Data Handling | Revet Scanner",
     file: "privacy.md",
-    section: "Configuration",
+    section: "Explanation",
   },
   {
     slug: "cache",
-    title: "Cache",
+    title: "Dependency Advisory Cache | Revet Scanner",
     file: "cache.md",
-    section: "Configuration",
-    description:
-      "Configure the SQLite cache for dependency advisory results, including cache location, freshness, and the behavior of expired entries.",
+    section: "Reference",
   },
   {
     slug: "telemetry",
-    title: "Telemetry",
-    description:
-      "Configure opt-in OpenTelemetry export for scanner diagnostics and review which attributes the scanner includes.",
+    title: "Opt-in OpenTelemetry | Revet Scanner",
     file: "telemetry.md",
-    section: "Configuration",
+    section: "Reference",
   },
   {
     slug: "plugins",
-    title: "Plugins",
-    description:
-      "Extend Bun Revet Scanner with a trusted dependency provider or code and secret scan adapter using the documented plugin interfaces.",
+    title: "Scanner Plugin API | Revet Scanner",
     file: "plugins.md",
-    section: "Extending",
+    section: "Reference",
   },
   {
     slug: "troubleshooting",
-    title: "Troubleshooting",
-    description:
-      "Diagnose Bun Revet Scanner setup, dependency coverage, provider errors, and missing secret or code scanner binaries.",
+    title: "Scanner Troubleshooting | Revet Scanner",
     file: "troubleshooting.md",
-    section: "Support",
+    section: "Troubleshooting",
   },
   {
     slug: "releases",
-    title: "Releases",
-    description:
-      "Review Bun Revet Scanner release notes, new features, and compatibility changes across package and GitHub Action releases.",
+    title: "Revet Scanner Release Notes",
     file: "releases.md",
-    section: "Support",
+    section: "Releases",
   },
 ];
 

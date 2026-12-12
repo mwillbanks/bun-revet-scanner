@@ -1,3 +1,8 @@
+---
+title: "Releases"
+description: "Read Bun Revet Scanner release notes, feature updates, fixes, and compatibility changes."
+---
+
 # Releases
 
 Version history, compatibility changes, and upgrade guidance for the Bun Revet Scanner.
@@ -9,6 +14,7 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Features
 
+- Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age. The docs now provide focused tutorials, hook-manager recipes, theme switching, a GitHub link, a manifest, and searchable reference pages. The repository scans Bun installs, runs staged secrets and push-range code checks, and uploads SARIF from trusted main-branch CI jobs.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins. Kingfisher and TruffleHog scan selected files without live secret validation. Semgrep uses registry security rules, Bearer combines per-file SARIF, and Codex Security exports SARIF from a private temporary report directory. Enabled built-ins download at runtime through the CLI or GitHub Action; Codex Security also requires credentials and sends source to its configured model provider.
 
 ## [0.6.0] - 2026-12-12
@@ -43,7 +49,7 @@ The CLI resolves both references to commit IDs before invoking Betterleaks. It r
   `file:`, and `link:` entries remain excluded. In detail: scoped resolved names are
   split at the last `@` (the coordinator's candidate dedupe by name+version is
   unchanged), and one consumer monorepo reported 228 of 1242 lockfile entries
-  unverified — all nested or aliased — before this fix.
+  unverified—all nested or aliased—before this fix.
 
 ## [0.4.0] - 2026-12-11
 
@@ -58,10 +64,10 @@ The CLI resolves both references to commit IDs before invoking Betterleaks. It r
 
 - Raise timeout and worker limits (global and per-provider timeouts to ten minutes,
   `max_workers` validation maximum 64) and give package verification its own budget
-  (`verification_timeout_ms`, default 60s; `verification_workers` and `max_workers`
+  (`verification_timeout_ms`, default 60 seconds; `verification_workers` and `max_workers`
   both default to the number of logical CPUs, capped at their validation maxima) so
   registry checks no longer consume the provider deadline on large lockfiles.
-  The `global_timeout_ms` default (5s) is unchanged; provider time now starts
+  The `global_timeout_ms` default (5 seconds) is unchanged; provider time now starts
   after verification instead of sharing its clock, and the two worker pools run
   sequentially so both defaults can track host parallelism.
 

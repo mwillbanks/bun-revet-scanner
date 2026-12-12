@@ -1,6 +1,11 @@
+---
+title: "Privacy"
+description: "Understand provider requests, local code and secret processing, and opt-in telemetry before enabling Bun Revet Scanner."
+---
+
 # Privacy
 
-Each scanner has a different data boundary. This page covers all three — dependency, secret, and code scanning — plus the caches, credentials, and telemetry they involve.
+Each scanner has a different data boundary. This page covers all three—dependency, secret, and code scanning—plus the caches, credentials, and telemetry they involve.
 
 ## Dependency scanning
 
@@ -8,11 +13,11 @@ Public vulnerability services receive only eligible public npm coordinates: pack
 
 ## Secret and code scanning
 
-Secret and code scans run locally. The scanned files stay on your machine. Findings stay local too, unless you publish the output — as the GitHub Action does by default (`upload-sarif: "true"` uploads SARIF to code scanning; set the input to `"false"` to keep results local). The one network exception is `--download-binaries` (and the GitHub Action, which requests it by default): that fetches the pinned `betterleaks`/`opengrep` release for your platform from its upstream release URL after verifying the pinned SHA-256 checksum. No repository content is sent in that request. Without `--download-binaries`, a `betterleaks` or `opengrep` binary already on `PATH` (or an already-downloaded verified cache entry) is used instead.
+Secret and code scans run locally. The scanned files stay on your machine. Findings stay local too, unless you publish the output—as the GitHub Action does by default (`upload-sarif: "true"` uploads SARIF to code scanning; set the input to `"false"` to keep results local). The one network exception is `--download-binaries` (and the GitHub Action, which requests it by default): that fetches the pinned `betterleaks`/`opengrep` release for your platform from its upstream release URL after verifying the pinned SHA-256 checksum. No repository content is sent in that request. Without `--download-binaries`, a `betterleaks` or `opengrep` binary already on `PATH` (or an already-downloaded verified cache entry) is used instead.
 
 ## Local data
 
-OSV and npm findings can persist in a local SQLite cache. Cache entries do not contain credentials. Socket organization decisions and custom plugin results are not cached. Secret and code scan results are not cached either — each run executes its tools again (only the downloaded binaries themselves are kept, checksum-verified, under the binary cache; see [cache](cache.md)).
+OSV and npm findings can persist in a local SQLite cache. Cache entries do not contain credentials. Socket organization decisions and custom plugin results are not cached. Secret and code scan results are not cached either—each run executes its tools again (only the downloaded binaries themselves are kept, checksum-verified, under the binary cache; see [cache](cache.md)).
 
 ## Credentials
 

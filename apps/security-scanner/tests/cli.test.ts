@@ -75,6 +75,72 @@ describe("configureBunfig", () => {
 });
 
 describe("init", () => {
+  test("applies explicit noninteractive choices without opening a terminal", async () => {
+    const root = project();
+    const noTerminal = () => {
+      throw new Error("terminal opened");
+    };
+    expect(
+      await main(
+        [
+          "init",
+          "--dry-run",
+          "--adapters=osv,npm",
+          "--secret-adapters=betterleaks",
+        ],
+        root,
+        noTerminal,
+      ),
+    ).toBe(0);
+    expect(await Bun.file(join(root, "revet-scanner.toml")).exists()).toBe(
+      false,
+    );
+    expect(
+      await main(
+        [
+          "init",
+          "--yes",
+          "--adapters=osv,npm",
+          "--policy=quorum",
+          "--quorum=2",
+          "--secret-adapters=betterleaks",
+          "--code-adapters=opengrep",
+        ],
+        root,
+        noTerminal,
+      ),
+    ).toBe(0);
+    expect(await loadConfig(root, {})).toMatchObject({
+      policy: { mode: "quorum", quorum_min: 2 },
+      adapters: {
+        socket: { enabled: false },
+        osv: { enabled: true },
+        npm: { enabled: true },
+      },
+      secret_scanning: { adapters: { betterleaks: { enabled: true } } },
+      code_scanning: { adapters: { opengrep: { enabled: true } } },
+    });
+  });
+
+  test("rejects invalid noninteractive choices before writing", async () => {
+    const root = project();
+    await expect(
+      main(["init", "--yes", "--adapters=unknown"], root),
+    ).rejects.toThrow("Choose adapter names");
+    await expect(
+      main(["init", "--yes", "--policy=quorum", "--quorum=0"], root),
+    ).rejects.toThrow();
+    await expect(
+      main(
+        ["init", "--yes", "--telemetry-endpoint=http://collector.example"],
+        root,
+      ),
+    ).rejects.toThrow("HTTPS");
+    expect(await Bun.file(join(root, "revet-scanner.toml")).exists()).toBe(
+      false,
+    );
+  });
+
   const queueTerminal = (answers: string[]) => () => ({
     question: async () => answers.shift()!,
     close() {},

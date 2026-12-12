@@ -15,9 +15,13 @@
     "test:integration": "bun --config=./scripts/integration.bunfig.toml test --bail integration.test.ts",
     "test:coverage": "bun test --bail",
     "docs:build": "bun run --cwd apps/docs build",
+    "docs:lint": "vale apps/docs/content apps/security-scanner/README.md README.md CONTRIBUTING.md",
     "pack:check": "bun scripts/pack-check.ts",
     "skills:check": "bun run intent maintainer validate apps/security-scanner/skills --check",
     "verify": "bun run format:check && bun run typecheck && bun run lint && bun scripts/release-notes.ts check && bun run skills:check && bun run test:coverage && bun run pack:check"
+  },
+  "overrides": {
+    "css-select": "7.0.0"
   },
   "packageExtensions": {
     "@google-automations/git-file-utils@^3.2.0": {
@@ -27,8 +31,11 @@
     }
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@tanstack/intent": "0.5.7",
     "@types/bun": "1.4.5",
+    "@mwillbanks/bun-revet-scanner": "workspace:*",
     "oxlint": "1.97.0",
     "release-please": "17.12.0"
   }

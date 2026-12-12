@@ -1,6 +1,10 @@
 node_modules/
 dist/
+apps/docs/.output/
+apps/docs/.source/
 coverage/
+.vale/styles/
+.revet/
 *.tgz
 .env
 .env.local

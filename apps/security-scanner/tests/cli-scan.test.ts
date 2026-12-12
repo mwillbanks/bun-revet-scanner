@@ -151,32 +151,32 @@ describe("scan subcommand", () => {
 
   test("scan accepts secrets/code/deps kinds", async () => {
     const root = project();
-    // Unknown binary will fail, but the kind itself must parse and reach the
-    // scan stage — the process should exit 1 (findings/coverage failure) or 0,
-    // never 2.
-    for (const kind of ["secrets", "code", "deps"]) {
-      const code = await main(["scan", "--kind", kind], root);
-      expect(code).not.toBe(2);
+    // Empty file lists exercise kind selection without invoking scanner
+    // binaries. Dependency scanning has no lockfile in this project.
+    for (const kind of ["secrets", "code"]) {
+      const code = await main(["scan", "--kind", kind, "--files", ""], root);
+      expect(code).toBe(0);
     }
+    expect(await main(["scan", "--kind", "deps"], root)).not.toBe(2);
   });
 
   test("--format json parses", async () => {
     const root = project();
     const code = await main(
-      ["scan", "--kind", "secrets", "--format", "json"],
+      ["scan", "--kind", "secrets", "--files", "", "--format", "json"],
       root,
     );
-    expect(code).not.toBe(2);
+    expect(code).toBe(0);
   });
 
   test("--output with a path parses and writes under root", async () => {
     const root = project();
     const output = join(root, "out.sarif");
     const code = await main(
-      ["scan", "--kind", "secrets", "--output", output],
+      ["scan", "--kind", "secrets", "--files", "", "--output", output],
       root,
     );
-    expect(code).not.toBe(2);
+    expect(code).toBe(0);
     expect(existsSync(output)).toBe(true);
     const parsed = JSON.parse(readFileSync(output, "utf8")) as {
       version?: string;

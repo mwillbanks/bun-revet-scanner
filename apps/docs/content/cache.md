@@ -1,3 +1,8 @@
+---
+title: "Cache"
+description: "Control SQLite advisory caching, freshness, and expired-result behavior for Bun dependency scans."
+---
+
 # Cache
 
 Bun Revet Scanner caches two different things, and does not cache a third. This page describes each.

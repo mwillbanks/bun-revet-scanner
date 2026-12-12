@@ -1,3 +1,8 @@
+---
+title: "Dependency scanning"
+description: "Scan npm dependencies during Bun installs or from a lockfile. Choose providers and policy thresholds for blocking vulnerable packages."
+---
+
 # Dependency scanning
 
 Bun Revet Scanner screens npm dependencies at install time, before Bun installs them. Configure the hook in `bunfig.toml`:

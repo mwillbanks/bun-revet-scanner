@@ -4,8 +4,10 @@ Use Bun 1.4.5. Run `bun ci` to install the locked dependencies. Run `bun run for
 `bun run verify` before requesting review. For agent diagnostics, run
 `AGENT=1 bun check --no-script -p apps/security-scanner` or replace the project with `apps/docs`.
 
+Install Vale 3.26.0 with `mise install`, then run `vale sync`. Install hk 2.16.0 and run `hk install` to activate commit-msg, pre-commit, and pre-push checks. Run `hk check --all` before review. The Git hooks use the same checks as CI. See the [hook guide](apps/docs/content/hooks.md) for other managers.
+
 Use virtual time and deferred completion in unit tests. Name real process and network tests
-`*.integration.test.ts`. Add docs to the native docs workspace, and test both Pages base paths.
+`*.integration.test.ts`. Add docs to the Bun-built React/Fumadocs workspace, and test both Pages base paths.
 
 ## Releases
 

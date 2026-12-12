@@ -1,3 +1,8 @@
+---
+title: "Configuration"
+description: "Reference revet-scanner.toml, CLI flags, package settings, and environment variables for Bun dependency, secret, and code scans."
+---
+
 # Configuration
 
 Configure Bun Revet Scanner in `revet-scanner.toml` or the `revetScanner` object in `package.json`. Do not store tokens in either file.
@@ -11,13 +16,13 @@ Settings resolve in this order, lowest to highest:
 3. `revet-scanner.toml`.
 4. `REVET_SCANNER_*` environment variables.
 
-Named settings merge across layers; arrays replace. Only six environment variables are supported — `REVET_SCANNER_FAIL_MODE`, `REVET_SCANNER_GLOBAL_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_WORKERS`, `REVET_SCANNER_CACHE_TTL_SECONDS`, and `REVET_SCANNER_MAX_WORKERS` — and any other `REVET_SCANNER_*` variable stops startup as an unknown override. Invalid configuration stops startup; it is not a provider outage.
+Named settings merge across layers; arrays replace. Only six environment variables are supported—`REVET_SCANNER_FAIL_MODE`, `REVET_SCANNER_GLOBAL_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_TIMEOUT_MS`, `REVET_SCANNER_VERIFICATION_WORKERS`, `REVET_SCANNER_CACHE_TTL_SECONDS`, and `REVET_SCANNER_MAX_WORKERS`—and any other `REVET_SCANNER_*` variable stops startup as an unknown override. Invalid configuration stops startup; it is not a provider outage.
 
 The initializer accepts command flags for initialization only. They do not become hidden overrides for later installs. Interactive `init` requires both stdin and stdout to be TTYs; in a pipe or other non-terminal run it fails without prompting or writing files. Preview with `init --dry-run` or edit `revet-scanner.toml` directly.
 
 ## Dependency policy
 
-The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. Provider requests, retries, and fallback stages share the global deadline (five seconds by default, up to ten minutes). Package verification runs before the providers on its own budget — `verification_timeout_ms` (60 seconds by default) and `verification_workers` (defaults to the number of logical CPUs) — so registry checks never consume provider time. `max_workers` also defaults to the number of logical CPUs. Both defaults are capped by their validation maxima (`verification_workers` at 128, `max_workers` at 64). Verification finishes before any provider request starts, so the two pools never run at the same time. Raise the global deadline and provider `timeout_ms` values for large lockfiles. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
+The default fallback tree runs Socket first. If Socket cannot provide full coverage, OSV and npm run together. Either can satisfy fallback coverage. Provider requests, retries, and fallback stages share the global deadline (five seconds by default, up to ten minutes). Package verification runs before the providers on its own budget—`verification_timeout_ms` (60 seconds by default) and `verification_workers` (defaults to the number of logical CPUs)—so registry checks never consume provider time. `max_workers` also defaults to the number of logical CPUs. Both defaults are capped by their validation maxima (`verification_workers` at 128, `max_workers` at 64). Verification finishes before any provider request starts, so the two pools never run at the same time. Raise the global deadline and provider `timeout_ms` values for large lockfiles. Successful OSV and npm results have a six-hour cache lifetime. Telemetry is disabled.
 
 Setup writes your selected adapter flags and policy as active TOML settings. To define an explicit fallback tree, list all stages you want to use because the array replaces the default tree. When no explicit tree is given and the default first-stage adapter is disabled, the tree is rebuilt from the enabled adapters (the first as primary, the rest as a fallback stage).
 
@@ -142,7 +147,7 @@ reason = "Legacy single-file demo."
 
 Secrets adapters: `betterleaks` (default), `kingfisher`, `trufflehog`, `custom`. Code adapters: `opengrep` (default), `semgrep`, `bearer`, `codex-security`, `custom`. Every named alternative has a built-in runner. Use `--download-binaries` to install enabled built-in adapters, or provide their CLIs on `PATH`. Semgrep fetches default rules from its registry. Codex Security requires credentials, sends source to its configured model provider, and defaults to a ten-minute adapter timeout. A failed process or invalid report counts as incomplete coverage.
 
-Each per-kind policy uses the same `fallback-tree`/`quorum`/`all-required`/`any` semantics as the dependency policy, with `fatal_severities` deciding which findings fail the scan. When a per-kind policy has no explicit tree and its default adapter is disabled, the tree is rebuilt from the enabled adapters (first as primary, the rest as a fallback `any` stage) — the same rule as the dependency default tree. Note that for secret/code scans an incomplete result always exits non-zero; the top-level `fail_mode` decides the dependency installer's behavior, not whether an incomplete `scan` reports coverage.
+Each per-kind policy uses the same `fallback-tree`/`quorum`/`all-required`/`any` semantics as the dependency policy, with `fatal_severities` deciding which findings fail the scan. When a per-kind policy has no explicit tree and its default adapter is disabled, the tree is rebuilt from the enabled adapters (first as primary, the rest as a fallback `any` stage)—the same rule as the dependency default tree. Note that for secret/code scans an incomplete result always exits non-zero; the top-level `fail_mode` decides the dependency installer's behavior, not whether an incomplete `scan` reports coverage.
 
 Custom adapters use array-of-tables syntax and must export `{ adapter: { scan(...) } }` (see [plugins](plugins.md)):
 
@@ -174,7 +179,7 @@ bun run bun-revet-scanner scan --kind deps --format json
 
 Flags: `--kind` (required), `--changed <base>` (merge-base semantics, excludes deleted files), `--files <list>`, `--format sarif|json|both`, `--output <path>`, `--download-binaries`, `--fail-on-findings`/`--no-fail-on-findings`, `--no-custom-adapters` (reject enabled custom adapters).
 
-`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output <path>` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise — only in an interactive terminal — to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` forces a path. When SARIF owns stdout it carries only SARIF JSON; the human summary (and, with `--format both`, the JSON document) goes to stderr so stdout stays parseable. An empty `--changed`/`--files`/`--staged` selection is a clean no-op: no adapter runs.
+`--format json` emits a single valid JSON document containing the findings and scan metadata; `--output <path>` is honored for it and writes the document to that path instead of stdout. SARIF defaults to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs, otherwise—only in an interactive terminal—to `.revet/sarif/<kind>-<timestamp>.sarif`. `--output` forces a path. When SARIF owns stdout it carries only SARIF JSON; the human summary (and, with `--format both`, the JSON document) goes to stderr so stdout stays parseable. An empty `--changed`/`--files`/`--staged` selection is a clean no-op: no adapter runs.
 
 ## Hooks
 
@@ -187,6 +192,6 @@ The pre-commit hook scans staged files; the pre-push hook reads the push target 
 
 ## GitHub Action
 
-The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun and the action bundle dependencies with lifecycle scripts disabled, and fetches full history when `base` is set. It downloads enabled built-in scanners by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif` — SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`. Inputs are `kind`, `base`, `format`, `fail-on-findings`, `download-binaries`, `upload-sarif`, `annotate`, and `allow-custom-adapters`. By default, the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. Fatal findings still fail the job after upload and annotations.
+The repository ships a reusable composite action at `action.yml`. It checks out the repo, installs Bun and the action bundle dependencies with lifecycle scripts disabled, and fetches full history when `base` is set. It downloads enabled built-in scanners by default (`download-binaries: "true"`), runs the scan with `$GITHUB_WORKSPACE` as the scan root, and writes the selected output to `revet-results.sarif`—SARIF with the default `sarif` format (and with `both`), or a JSON document with `format: json`. Inputs are `kind`, `base`, `format`, `fail-on-findings`, `download-binaries`, `upload-sarif`, `annotate`, and `allow-custom-adapters`. By default, the action uploads `revet-results.sarif` to GitHub code scanning under the per-kind category `bun-revet-scanner-<kind>` for the `sarif`/`both` formats (skipped for `json`); grant `security-events: write` or the upload warns and continues without failing the job. Fatal findings still fail the job after upload and annotations.
 
 See [policy](policy.md), [telemetry](telemetry.md), and [plugins](plugins.md) for the relevant settings.
