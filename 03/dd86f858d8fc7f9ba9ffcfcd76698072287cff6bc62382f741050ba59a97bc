@@ -1,0 +1,21 @@
+bun.lock
+  s_c9762c81404618::t_004ff7f61c219b 45-47,482,542,544,572,574,576,578,586,918
+package.json
+  s_c9762c81404618::t_02a0696ff9b38d 23-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03dd86f858d8fc7f9ba9ffcfcd76698072287cff6bc62382f741050ba59a97bc",
+  "prompts": {},
+  "sessions": {
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
