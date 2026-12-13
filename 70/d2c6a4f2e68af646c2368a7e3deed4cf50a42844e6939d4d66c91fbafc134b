@@ -1,0 +1,19 @@
+apps/security-scanner/tests/providers.test.ts
+  s_c9762c81404618::t_79637050bf81e8 192,195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "70d2c6a4f2e68af646c2368a7e3deed4cf50a42844e6939d4d66c91fbafc134b",
+  "prompts": {},
+  "sessions": {
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "unknown"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
