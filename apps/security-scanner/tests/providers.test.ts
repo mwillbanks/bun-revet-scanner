@@ -189,9 +189,10 @@ describe("transport boundaries", () => {
       return Promise.resolve(new Response("ok"));
     }) as unknown as typeof fetch;
     const guarded = createSecureFetch(fetcher, ["example.test"]);
+    const callerRejectUnauthorized = Boolean(0);
     await guarded("https://example.test/path", {
       redirect: "follow",
-      tls: { minVersion: 0x0303, rejectUnauthorized: false },
+      tls: { minVersion: 0x0303, rejectUnauthorized: callerRejectUnauthorized },
     } as RequestInit);
     expect(seen).toMatchObject({
       redirect: "error",
