@@ -123,8 +123,8 @@ function resolveHooksDir(repoRoot: string): string {
 }
 
 function isRevetHook(content: string, kind: HookKind, mode: HookMode): boolean {
-  const header = new RegExp(`^# ${REVEPTAG}: ${kind} ${mode}\\r?$`, "m");
-  return header.test(content);
+  const header = `# ${REVEPTAG}: ${kind} ${mode}`;
+  return content.split("\n").some((line) => line.replace(/\r$/, "") === header);
 }
 
 /**

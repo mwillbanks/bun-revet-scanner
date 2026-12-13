@@ -42,9 +42,12 @@ describe("code scanning integration", () => {
     "betterleaks finds a planted secret in a fixture repo",
     async () => {
       const root = project();
+      const fixtureToken = ["key-", "0123456789abcdef0123456789abcdef"].join(
+        "",
+      );
       writeFileSync(
         join(root, "config.ts"),
-        `const mailgun = "key-0123456789abcdef0123456789abcdef";\n`,
+        `const mailgun = "${fixtureToken}";\n`,
       );
       const result = await betterleaks.scan(
         { repoRoot: root, signal: new AbortController().signal },

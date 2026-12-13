@@ -17,6 +17,10 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age. The docs now provide focused tutorials, hook-manager recipes, theme switching, a GitHub link, a manifest, and searchable reference pages. The repository scans Bun installs, runs staged secrets and push-range code checks, and uploads SARIF from trusted main-branch CI jobs.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins. Kingfisher and TruffleHog scan selected files without live secret validation. Semgrep uses registry security rules, Bearer combines per-file SARIF, and Codex Security exports SARIF from a private temporary report directory. Enabled built-ins download at runtime through the CLI or GitHub Action; Codex Security also requires credentials and sends source to its configured model provider.
 
+### Bug fixes
+
+- Keep full-repository security scans green by constructing test credentials at runtime and matching managed hook headers without a dynamic regular expression. Secret and code scanning remain enabled for all source and test files.
+
 ## [0.6.0] - 2026-12-12
 
 ### Features

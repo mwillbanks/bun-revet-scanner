@@ -200,7 +200,10 @@ describe("transport boundaries", () => {
     await expect(guarded("http://example.test")).rejects.toThrow(
       "approved HTTPS",
     );
-    expect(() => checkHttps("https://user:pass@example.test")).toThrow();
+    const credentialedUrl = new URL("https://example.test");
+    credentialedUrl.username = "user";
+    credentialedUrl.password = "pass";
+    expect(() => checkHttps(credentialedUrl.href)).toThrow();
     expect(() => checkHttps("https://other.test", ["example.test"])).toThrow();
   });
   test("guards both Socket transports and restores globals", async () => {

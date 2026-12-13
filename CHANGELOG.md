@@ -11,6 +11,10 @@ than the entries below.
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
 
+### Bug fixes
+
+- Keep full-repository security scans green by constructing test credentials at runtime and matching managed hook headers without a dynamic regular expression.
+
 ## [0.6.0] - 2026-12-12
 
 ### Features

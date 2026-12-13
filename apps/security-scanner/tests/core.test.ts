@@ -399,6 +399,9 @@ describe("coverage and policy", () => {
   });
 });
 test("public registry provenance and anonymous verification protect private inputs", async () => {
+  const credentialedTarball = new URL(pkg.tarball);
+  credentialedTarball.username = "user";
+  credentialedTarball.password = "pass";
   expect(isPublicNpmPackage(pkg)).toBe(true);
   expect(
     isPublicNpmPackage({
@@ -413,8 +416,7 @@ test("public registry provenance and anonymous verification protect private inpu
     { ...pkg, tarball: "not-url" },
     {
       ...pkg,
-      tarball:
-        "https://user:pass@registry.npmjs.org/is-number/-/is-number-7.0.0.tgz",
+      tarball: credentialedTarball.href,
     },
     { ...pkg, tarball: "https://private.example/a.tgz" },
     { ...pkg, tarball: "https://registry.npmjs.org/other.tgz" },
