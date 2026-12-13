@@ -1,0 +1,30 @@
+apps/security-scanner/tests/code-scan.integration.test.ts
+  s_c9762c81404618::t_15a34c28f48eec 45-47
+  s_c9762c81404618::t_4533519d9aff5e 50
+CHANGELOG.md
+  s_c9762c81404618::t_c3ba8b5f3ef432 14-17
+apps/docs/content/releases.md
+  s_c9762c81404618::t_f378653450b540 20-23
+apps/security-scanner/src/hook.ts
+  s_c9762c81404618::t_eab0daf22130f0 126-127
+apps/security-scanner/tests/core.test.ts
+  s_c9762c81404618::t_75c52a37042e48 402-404,419
+apps/security-scanner/tests/providers.test.ts
+  s_c9762c81404618::t_64327bf1b8e407 203-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffffc97c12a387e2cae9dff0b3d585f09a597200e209e4858cd2053a346486ba",
+  "prompts": {},
+  "sessions": {
+    "s_c9762c81404618": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a268c4-3d91-7492-92ed-59ed31d02fd0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
