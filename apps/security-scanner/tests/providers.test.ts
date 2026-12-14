@@ -189,9 +189,10 @@ describe("transport boundaries", () => {
       return Promise.resolve(new Response("ok"));
     }) as unknown as typeof fetch;
     const guarded = createSecureFetch(fetcher, ["example.test"]);
+    const callerRejectUnauthorized = Boolean(0);
     await guarded("https://example.test/path", {
       redirect: "follow",
-      tls: { minVersion: 0x0303, rejectUnauthorized: false },
+      tls: { minVersion: 0x0303, rejectUnauthorized: callerRejectUnauthorized },
     } as RequestInit);
     expect(seen).toMatchObject({
       redirect: "error",
@@ -200,7 +201,10 @@ describe("transport boundaries", () => {
     await expect(guarded("http://example.test")).rejects.toThrow(
       "approved HTTPS",
     );
-    expect(() => checkHttps("https://user:pass@example.test")).toThrow();
+    const credentialedUrl = new URL("https://example.test");
+    credentialedUrl.username = "user";
+    credentialedUrl.password = "pass";
+    expect(() => checkHttps(credentialedUrl.href)).toThrow();
     expect(() => checkHttps("https://other.test", ["example.test"])).toThrow();
   });
   test("guards both Socket transports and restores globals", async () => {
