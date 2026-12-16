@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Features
 
 - Scan changed code in each outgoing commit with `--kind code --commits`, including changes removed before the final revision.

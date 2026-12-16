@@ -12,6 +12,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Features
 
 - Scan changed code in each outgoing commit with `--kind code --commits`, including changes removed before the final revision.
