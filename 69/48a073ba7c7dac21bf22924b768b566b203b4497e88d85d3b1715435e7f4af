@@ -1,0 +1,16 @@
+src/a.ts
+  h_08bd875cfccba1 1
+src/b.ts
+  h_08bd875cfccba1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6948a073ba7c7dac21bf22924b768b566b203b4497e88d85d3b1715435e7f4af",
+  "prompts": {},
+  "humans": {
+    "h_08bd875cfccba1": {
+      "author": "Revet Test <test@example.invalid>"
+    }
+  }
+}
