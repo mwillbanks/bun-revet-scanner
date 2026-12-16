@@ -984,8 +984,8 @@ async function runScan(
     );
     return 2;
   }
-  if (commits !== undefined && kind !== "secrets") {
-    console.error("--commits only applies to the secrets kind");
+  if (commits !== undefined && kind === "deps") {
+    console.error("--commits does not apply to the deps kind");
     return 2;
   }
   if (staged && kind === "deps") {
@@ -1001,6 +1001,7 @@ async function runScan(
       : codeScanningConfig(config, kind).adapters.custom;
   if (
     commits !== undefined &&
+    kind === "secrets" &&
     enabledCodeAdapters(config, "secrets").some(
       (name) => name !== "betterleaks",
     )

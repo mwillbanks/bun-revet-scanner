@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
 import { buildMultiRunSarif } from "./sarif.ts";
 import { loadCodeAdapter } from "./code-adapters/index.ts";
 import type {
@@ -151,12 +154,135 @@ export function zeroResultRuns(
   }));
 }
 
+async function scanHistory(
+  input: CodeScanInput,
+  range: NonNullable<CodeScanInput["commitRange"]>,
+  config: ScannerConfig,
+  deps: ScanDeps,
+): Promise<CodeScanOutput> {
+  const root = input.repoRoot;
+  const runs = zeroResultRuns(config, "code");
+  const output: CodeScanOutput = {
+    findings: [],
+    excludedFiles: [],
+    suppressedFindings: [],
+    complete: true,
+    failOnFindings: false,
+    sarif: undefined,
+  };
+  if (
+    (await gitText(root, ["rev-parse", "--is-shallow-repository"])).trim() !==
+    "false"
+  )
+    throw new Error("Code history requires full Git history");
+  const commits = await gitText(root, [
+    "rev-list",
+    "--reverse",
+    "--end-of-options",
+    `${range.base}..${range.head}`,
+    "--",
+  ]);
+  for (const commit of commits.split("\n").filter(Boolean)) {
+    input.signal.throwIfAborted();
+    // Compare merges with every parent. Read raw blobs without checkout filters or hooks.
+    const records = (
+      await gitText(root, [
+        "diff-tree",
+        "--root",
+        "-m",
+        "--no-commit-id",
+        "--no-renames",
+        "--no-abbrev",
+        "--raw",
+        "-r",
+        "-z",
+        commit,
+        "--",
+      ])
+    ).split("\0");
+    const blobs = new Map<string, string>();
+    for (let i = 0; i < records.length - 1; i += 2) {
+      const [, mode, , oid] = records[i]!.split(" ");
+      if (mode === "000000" || mode === "120000" || mode === "160000") continue;
+      const file = records[i + 1]!;
+      if (
+        !oid ||
+        !file ||
+        /^[-@]/.test(file) ||
+        /[\\:\uFFFD]/.test(file) ||
+        file
+          .split("/")
+          .some(
+            (part) =>
+              !part ||
+              part === "." ||
+              part === ".." ||
+              part.toLowerCase() === ".git",
+          )
+      )
+        throw new Error("Unsupported code history path");
+      blobs.set(file, oid);
+    }
+    if (!blobs.size) continue;
+    const dir = mkdtempSync(join(tmpdir(), "revet-history-"));
+    try {
+      for (const [file, oid] of blobs) {
+        input.signal.throwIfAborted();
+        const proc = Bun.spawn(["git", "-C", root, "cat-file", "blob", oid], {
+          stdout: "pipe",
+          stderr: "ignore",
+        });
+        const [bytes, status] = await Promise.all([
+          new Response(proc.stdout).bytes(),
+          proc.exited,
+        ]);
+        if (status !== 0) throw new Error("Cannot read historical blob");
+        const path = join(dir, file);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
+      }
+      const result = await scanCode(
+        "code",
+        {
+          repoRoot: dir,
+          files: [...blobs.keys()],
+          signal: input.signal,
+          ...(input.spawn ? { spawn: input.spawn } : {}),
+        },
+        config,
+        deps,
+      );
+      output.complete &&= result.complete;
+      output.failOnFindings ||= result.failOnFindings;
+      for (const finding of [...result.findings, ...result.suppressedFindings])
+        finding.description = `[${commit}] ${finding.description}`;
+      output.findings.push(...result.findings);
+      output.suppressedFindings.push(...result.suppressedFindings);
+      output.excludedFiles.push(...result.excludedFiles);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  for (const finding of output.findings) {
+    let run = runs.find((item) => item.tool.name === finding.tool);
+    if (!run) {
+      run = { tool: { name: finding.tool, version: "1.0.0" }, findings: [] };
+      runs.push(run);
+    }
+    run.findings.push(finding);
+  }
+  output.sarif = buildMultiRunSarif(runs);
+  return output;
+}
+
 export async function scanCode(
   kind: CodeScanKind,
   input: CodeScanInput,
   config: ScannerConfig,
   deps: ScanDeps = {},
 ): Promise<CodeScanOutput> {
+  if (kind === "code" && input.commitRange)
+    return scanHistory(input, input.commitRange, config, deps);
   const kindConfig = codeScanningConfig(config, kind);
   const policy = kindConfig.policy;
   const diagnostic = deps.diagnostic ?? (() => {});
