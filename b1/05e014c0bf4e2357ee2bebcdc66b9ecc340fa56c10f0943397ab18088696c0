@@ -1,0 +1,33 @@
+apps/security-scanner/src/code-scan.ts
+  s_3271c896bb59c1::t_d33672daf90ad7 1-3,157-264,274-277,284-285
+  s_3271c896bb59c1::t_375b91ebfaf928 269
+  s_3271c896bb59c1::t_e4269961484531 265-268,270-273
+apps/security-scanner/tests/cli-scan.integration.test.ts
+  s_3271c896bb59c1::t_375b91ebfaf928 152
+  s_3271c896bb59c1::t_d33672daf90ad7 106-151,158-161
+  s_3271c896bb59c1::t_cb95291dff8c89 17-18,101-105,153-157,162-163
+CHANGELOG.md
+  s_3271c896bb59c1::t_e51ed6352e80ca 11-12
+apps/docs/content/releases.md
+  s_3271c896bb59c1::t_621506ec22566b 17-18
+apps/security-scanner/README.md
+  s_3271c896bb59c1::t_f99ba85a6e207c 58
+apps/security-scanner/src/cli.ts
+  s_3271c896bb59c1::t_cc937e36418e6a 987-988,1004
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b105e014c0bf4e2357ee2bebcdc66b9ecc340fa56c10f0943397ab18088696c0",
+  "prompts": {},
+  "sessions": {
+    "s_3271c896bb59c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b28-5744-70c1-a1b3-d633e96f0990",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
