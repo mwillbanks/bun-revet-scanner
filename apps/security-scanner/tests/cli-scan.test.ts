@@ -440,10 +440,10 @@ describe("scan subcommand edge cases", () => {
     ).toBe(2);
   });
 
-  test("--commits only applies to secrets and excludes other selectors", async () => {
+  test("--commits rejects dependencies and excludes other selectors", async () => {
     const root = project();
     expect(
-      await main(["scan", "--kind", "code", "--commits", "HEAD"], root),
+      await main(["scan", "--kind", "deps", "--commits", "HEAD"], root),
     ).toBe(2);
     expect(
       await main(

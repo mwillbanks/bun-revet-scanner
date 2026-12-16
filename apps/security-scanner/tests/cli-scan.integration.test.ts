@@ -14,7 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, materializeStagedSnapshot } from "../src/cli.ts";
-import { resolveChangedFiles } from "../src/code-scan.ts";
+import { loadConfig } from "../src/config.ts";
+import { resolveChangedFiles, scanCode } from "../src/code-scan.ts";
 import { hookScript, installHook, uninstallHook } from "../src/hook.ts";
 
 // Integration suite: cases that launch real git (and the generated hook
@@ -95,6 +96,69 @@ describe("scan subcommand (git-backed)", () => {
       root,
     );
     expect(code).toBe(1);
+  });
+
+  test("code history scans side branches and merge resolutions before deletion", async () => {
+    const root = project();
+    initGit(root);
+    commitFile(root, "a.ts", "base");
+    const base = git(root, "rev-parse", "HEAD").trim();
+    git(root, "checkout", "-qb", "side");
+    commitFile(root, "side file.ts", "side");
+    git(root, "checkout", "-q", "-");
+    commitFile(root, "a.ts", "main");
+    git(root, "merge", "--no-ff", "--no-commit", "side");
+    commitFile(root, "merge.ts", "unsafe");
+    const merge = git(root, "rev-parse", "HEAD").trim();
+    git(root, "rm", "merge.ts", "side file.ts");
+    git(root, "commit", "-qm", "remove");
+    const head = git(root, "rev-parse", "HEAD").trim();
+    const seen: string[] = [];
+    const dirs: string[] = [];
+    const result = await scanCode(
+      "code",
+      {
+        repoRoot: root,
+        commitRange: { base, head },
+        signal: new AbortController().signal,
+      },
+      await loadConfig(root),
+      {
+        loadAdapter: async () => ({
+          name: "opengrep",
+          async scan(input) {
+            dirs.push(input.repoRoot);
+            for (const file of input.files ?? [])
+              seen.push(await Bun.file(join(input.repoRoot, file)).text());
+            return {
+              complete: !input.files?.includes("a.ts"),
+              sarif: {},
+              findings: input.files?.includes("merge.ts")
+                ? [
+                    {
+                      tool: "opengrep",
+                      file: "merge.ts",
+                      ruleId: "unsafe",
+                      severity: "high",
+                      description: "unsafe",
+                    },
+                  ]
+                : [],
+            };
+          },
+        }),
+      },
+    );
+    expect(seen.filter((value) => value === "side")).toHaveLength(2);
+    expect(result.findings[0]?.description).toContain(merge);
+    expect(JSON.stringify(result.sarif)).toContain(merge);
+    expect(seen).toContain("unsafe");
+    expect(result.findings).toHaveLength(1);
+    expect(result.complete).toBe(false);
+    expect(dirs.some((dir) => existsSync(dir))).toBe(false);
+    expect(
+      await main(["scan", "--kind", "code", "--commits", head], root),
+    ).toBe(0);
   });
 
   test("--commits finds a secret removed before the final revision", async () => {

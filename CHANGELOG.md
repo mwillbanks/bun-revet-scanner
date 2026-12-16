@@ -8,6 +8,8 @@ than the entries below.
 
 ### Features
 
+- Scan changed code in each outgoing commit with `--kind code --commits`, including changes removed before the final revision.
+
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age.
 - Implement Kingfisher, TruffleHog, Semgrep, Bearer, and Codex Security adapters with runtime installation of enabled built-ins.
 

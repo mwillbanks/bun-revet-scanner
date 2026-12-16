@@ -55,7 +55,7 @@ Options:
 
 - `--kind secrets|code|deps`—the scan kind (required).
 - `--changed <base>`—scan only files changed since `<base>` (merge-base semantics, excludes deleted files); `--changed-head <ref>` sets the diff head instead of `HEAD` and requires `--changed`.
-- `--commits <base>`—scan every commit after `<base>` through `HEAD` for secrets with Betterleaks; `--commits-head <ref>` selects another head. This mode requires Betterleaks as the only enabled secret adapter and cannot combine with file selectors.
+- `--commits <base>`—scan every commit after `<base>` through `HEAD` for secrets with Betterleaks; `--commits-head <ref>` selects another head. Secret history requires Betterleaks as the only enabled secret adapter. For `--kind code`, use a full clone. Revet scans changed regular files from each commit in `<base>..<head>` against the current policy. It compares merges with each parent and skips deletions, symlinks, and submodules. Each finding includes the commit ID. History cannot combine with file selectors.
 - `--files <list>`—scan an explicit newline-separated file list.
 - `--staged`—scan the staged (index) content, materialized into a temporary snapshot. `--changed`, `--commits`, `--files`, and `--staged` are mutually exclusive and do not apply to `--kind deps`.
 - `--format sarif|json|both`—output format (default `both`).
