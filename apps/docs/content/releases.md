@@ -12,6 +12,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
 ### Features
 
 - Use Bun 1.5 for native CLI and library builds, linting, and optional dependency audits.
