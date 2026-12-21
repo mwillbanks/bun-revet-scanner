@@ -21,6 +21,7 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Bug fixes
 
+- Report incomplete scans and adapter timeouts. Limit Betterleaks exceptions to a specific field with `match_key`, a rule ID, and a path.
 - Keep full-repository security scans green by constructing test credentials at runtime and matching managed hook headers without a dynamic regular expression. Secret and code scanning remain enabled for all source and test files.
 
 ## [0.6.0] - 2026-12-12

@@ -51,10 +51,13 @@ const LEVEL_TO_SEVERITY: Record<string, CodeScanFinding["severity"]> = {
   none: "unknown",
 };
 
+type MatchKey = (context: unknown, value: unknown) => string | undefined;
+
 function normalizeSarif(
   tool: string,
   payload: unknown,
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
+  resolveKey?: MatchKey,
 ): CodeScanFinding[] {
   const runs = (payload as { runs?: unknown[] } | undefined)?.runs;
   // Real SARIF puts the rule URL on tool.driver.rules[].helpUri (keyed by
@@ -90,6 +93,11 @@ function normalizeSarif(
   return entries.map(({ raw, url: ruleUrl }) => {
     const location = raw?.locations?.[0]?.physicalLocation;
     const region = location?.region;
+    const matchKey = resolveKey?.(
+      location?.contextRegion?.snippet?.text,
+      region?.snippet?.text,
+    );
+    if (resolveKey && location) delete location.contextRegion;
     const level =
       typeof raw?.level === "string" ? raw.level.toLowerCase() : undefined;
     const severity =
@@ -100,6 +108,7 @@ function normalizeSarif(
       defaultSeverity;
     return {
       tool,
+      ...(matchKey ? { matchKey } : {}),
       ruleId: String(raw?.ruleId ?? "unknown"),
       severity: severity ?? defaultSeverity,
       file: String(location?.artifactLocation?.uri ?? ""),
@@ -129,13 +138,14 @@ export function parseSarif(
   stdout: string,
   tool: string,
   defaultSeverity: CodeScanFinding["severity"] = "unknown",
+  resolveKey?: MatchKey,
 ): { findings: CodeScanFinding[]; sarif: unknown; complete: boolean } {
   try {
     const sarif = JSON.parse(stdout) as { version?: unknown; runs?: unknown };
     if (sarif?.version !== "2.1.0" || !Array.isArray(sarif.runs)) {
       return { findings: [], sarif: undefined, complete: false };
     }
-    const findings = normalizeSarif(tool, sarif, defaultSeverity);
+    const findings = normalizeSarif(tool, sarif, defaultSeverity, resolveKey);
     return { findings, sarif, complete: true };
   } catch {
     return { findings: [], sarif: undefined, complete: false };

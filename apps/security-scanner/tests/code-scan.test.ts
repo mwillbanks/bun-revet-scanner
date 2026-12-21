@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import {
   formatOutput,
   resolveChangedFiles,
@@ -411,6 +411,102 @@ describe("scanCode", () => {
     );
     expect(result.complete).toBe(false);
     expect(result.findings).toEqual([]);
+    expect(result.diagnostics).toEqual(["betterleaks: failed to load adapter"]);
+    expect(JSON.stringify(result)).not.toContain("boom load");
+  });
+
+  test("limits Betterleaks exceptions to the configured key, path and rule", async () => {
+    const ignores = ["page_token", "Idempotency-Key"].map((match_key) => ({
+      rule_id: "generic-api-key",
+      path: "fixtures/**",
+      match_key,
+      reason: "Reviewed example metadata",
+    }));
+    const config = parseConfig({ secret_scanning: { ignores } });
+    const sample = "synthetic-value";
+    const location = (
+      context: string | undefined,
+      line: number,
+      file = "fixtures/example.json",
+      ruleId = "generic-api-key",
+    ) => ({
+      ruleId,
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: file },
+            region: { startLine: line, snippet: { text: sample } },
+            contextRegion: { snippet: { text: context } },
+          },
+        },
+      ],
+    });
+    const json = '{"page_token": "' + sample + '"';
+    const results = [
+      location(json, 1),
+      location("https://example.invalid/?page_token=" + sample, 2),
+      location("Idempotency-Key: " + sample, 3),
+      location(json + ', "api_key": "' + sample + '"', 4),
+      location("?private_page_token=" + sample, 5),
+      location(undefined, 6),
+      location(json, 7, "src/source.json"),
+      location(json, 8, undefined, "provider-key"),
+      location("X-Idempotency-Key: " + sample, 9),
+      location("?page_token=unrelated", 10),
+      location(
+        '{"next":"https://example.invalid/?page_token=' + sample + '"',
+        11,
+      ),
+      location("  Idempotency-Key: " + sample, 12),
+    ];
+    const result = await scanCode(
+      "secrets",
+      {
+        repoRoot: "/repo",
+        signal: new AbortController().signal,
+        spawn: async (argv) => {
+          expect(argv).toContain("--match-context=-128C,+0C");
+          return {
+            stdout: JSON.stringify({ version: "2.1.0", runs: [{ results }] }),
+            stderr: "",
+            exitCode: 1,
+          };
+        },
+      },
+      config,
+    );
+    expect(result.complete).toBe(true);
+    expect(result.suppressedFindings.map((item) => item.line)).toEqual([
+      1, 2, 3, 11, 12,
+    ]);
+    expect(result.findings.map((item) => item.line)).toEqual([
+      4, 5, 6, 7, 8, 9, 10,
+    ]);
+    expect(result.failOnFindings).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(sample);
+  });
+
+  test("rejects unscoped or malformed key exceptions", () => {
+    const ignore = {
+      rule_id: "generic-api-key",
+      match_key: "page_token",
+      path: "fixtures/**",
+      reason: "Examples",
+    };
+    for (const change of [
+      { rule_id: undefined },
+      { path: undefined },
+      { match_key: ".*" },
+    ]) {
+      expect(() =>
+        parseConfig({
+          secret_scanning: { ignores: [{ ...ignore, ...change }] },
+        }),
+      ).toThrow(/match_key/);
+    }
+    expect(() => parseConfig({ code_scanning: { ignores: [ignore] } })).toThrow(
+      /match_key/,
+    );
   });
 
   test("hard timeout settles even when adapter ignores the signal", async () => {
@@ -432,17 +528,40 @@ describe("scanCode", () => {
         adapters: { betterleaks: { enabled: true, timeout_ms: 20 } },
       },
     });
-    const result = await scanCode(
-      "secrets",
-      { repoRoot: "/repo", signal: new AbortController().signal },
-      config,
-      {
-        loadAdapter: async () => ({
-          scan: () => new Promise<never>(() => {}),
-        }),
-      },
-    );
-    expect(result.complete).toBe(false);
+    jest.useFakeTimers();
+    try {
+      const started = Promise.withResolvers<void>();
+      const pending = scanCode(
+        "secrets",
+        { repoRoot: "/repo", signal: new AbortController().signal },
+        config,
+        {
+          loadAdapter: async () => ({
+            scan: () => {
+              started.resolve();
+              return new Promise<never>(() => {});
+            },
+          }),
+        },
+      );
+      await started.promise;
+      jest.advanceTimersByTime(20);
+      const result = await pending;
+      expect(result.complete).toBe(false);
+      expect(jest.getTimerCount()).toBe(0);
+      const output = formatOutput(
+        result,
+        { kind: "secrets", isAgent: true, isCI: false, interactive: false },
+        "sarif",
+      );
+      expect(output.text).toContain("Incomplete scan");
+      expect(output.text).not.toContain("no findings");
+      expect(JSON.parse(output.json).diagnostics).toEqual([
+        "betterleaks: scan timed out after 20ms",
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("caller signal cancellation is relayed to the adapter", async () => {

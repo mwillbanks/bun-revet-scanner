@@ -79,6 +79,11 @@ export function findingIgnoreMatches(
   finding: CodeScanFinding,
   ignore: FindingIgnore,
 ): boolean {
+  if (
+    ignore.match_key !== undefined &&
+    (finding.tool !== "betterleaks" || finding.matchKey !== ignore.match_key)
+  )
+    return false;
   if (ignore.rule_id !== undefined && finding.ruleId !== ignore.rule_id)
     return false;
   if (ignore.path !== undefined && !pathMatchesGlob(ignore.path, finding.file))

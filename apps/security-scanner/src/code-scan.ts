@@ -29,6 +29,7 @@ import {
 export type CodeScanKind = "secrets" | "code";
 
 export interface CodeScanOutput {
+  diagnostics?: string[];
   findings: CodeScanFinding[];
   sarif: unknown;
   complete: boolean;
@@ -253,6 +254,10 @@ async function scanHistory(
         deps,
       );
       output.complete &&= result.complete;
+      if (result.diagnostics)
+        output.diagnostics = [
+          ...new Set([...(output.diagnostics ?? []), ...result.diagnostics]),
+        ];
       output.failOnFindings ||= result.failOnFindings;
       for (const finding of [...result.findings, ...result.suppressedFindings])
         finding.description = `[${commit}] ${finding.description}`;
@@ -290,6 +295,8 @@ export async function scanCode(
   const enabled = requireEnabledAdapters(config, kind);
   const excludePaths = kindConfig.exclude_paths ?? [];
   const findingIgnores = kindConfig.ignores ?? [];
+  const matchKeys = findingIgnores.flatMap((ignore) => ignore.match_key ?? []);
+  const diagnostics: string[] = [];
   const scanFiles = input.files?.filter(
     (file) => !isPathExcluded(file, excludePaths, findingIgnores),
   );
@@ -353,6 +360,7 @@ export async function scanCode(
   async function runAndCollect(name: string): Promise<boolean> {
     const runner = runners.find((item) => item.name === name);
     if (!runner || !runner.adapter) {
+      diagnostics.push(`${name}: failed to load adapter`);
       perAdapterFindings.set(name, []);
       return false;
     }
@@ -364,15 +372,15 @@ export async function scanCode(
     } else {
       input.signal.addEventListener("abort", onCallerAbort, { once: true });
     }
+    let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Hard timeout: race the scan against expiry so an adapter that ignores
     // the abort signal cannot hang the whole scan.
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
+        timedOut = true;
+        reject(new Error(`scan timed out after ${runner.timeoutMs}ms`));
         abort.abort();
-        reject(
-          new Error(`${name}: scan timed out after ${runner!.timeoutMs}ms`),
-        );
       }, runner.timeoutMs);
     });
     try {
@@ -386,6 +394,7 @@ export async function scanCode(
         },
         {
           options: runner.options,
+          ...(name === "betterleaks" && matchKeys.length ? { matchKeys } : {}),
           ...(input.spawn ? { spawn: input.spawn } : {}),
         },
         abort.signal,
@@ -398,8 +407,15 @@ export async function scanCode(
       );
       suppressedFindings.push(...filtered.suppressed);
       perAdapterFindings.set(name, filtered.findings);
+      if (!result.complete) diagnostics.push(`${name}: incomplete report`);
       return result.complete;
     } catch (error) {
+      // Raw adapter errors may contain secrets. Keep them out of CLI output.
+      diagnostics.push(
+        timedOut
+          ? `${name}: scan timed out after ${runner.timeoutMs}ms`
+          : `${name}: scan failed`,
+      );
       diagnostic(
         `${name}: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -454,6 +470,7 @@ export async function scanCode(
     findings,
     sarif,
     complete: satisfied,
+    ...(!satisfied && diagnostics.length ? { diagnostics } : {}),
     failOnFindings,
     suppressedFindings,
     excludedFiles,
@@ -486,14 +503,15 @@ export function formatOutput(
   );
   const summary = `${total} finding${total === 1 ? "" : "s"}`;
   const toolNames = [...new Set(result.findings.map((f) => f.tool))].join(", ");
-  const text =
-    format === "both"
-      ? `${summary} (${toolNames || "no findings"})\n${lines.join("\n")}`
-      : `${summary} (${toolNames || "no findings"})`;
+  const heading = result.complete
+    ? `${summary} (${toolNames || "no findings"})`
+    : [`Incomplete scan: ${summary}`, ...(result.diagnostics ?? [])].join("\n");
+  const text = format === "both" ? `${heading}\n${lines.join("\n")}` : heading;
   const json = JSON.stringify(
     {
       kind: context.kind,
       complete: result.complete,
+      ...(result.diagnostics ? { diagnostics: result.diagnostics } : {}),
       failOnFindings: result.failOnFindings ?? false,
       findings: result.findings,
       suppressedFindings: result.suppressedFindings ?? [],

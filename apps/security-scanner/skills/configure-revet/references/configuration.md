@@ -18,7 +18,7 @@ For GitHub Actions, use the bundled scanner for untrusted pull requests. For a t
 
 ## Ignores, budgets, and migration
 
-All ignores live in `revet-scanner.toml` and require a human `reason`. `[[dependency_ignores]]` takes `package` plus optional advisory `id` and `version` (exact version or semver range). Per-kind `exclude_paths` globs filter input files and findings; `[[secret_scanning.ignores]]` / `[[code_scanning.ignores]]` take `rule_id` and/or `path`. Slash-less globs match basenames at any depth. Suppressed findings stay out of SARIF and failure decisions and appear with their reason in the JSON output (`suppressedFindings`, `suppressedCount`, `excludedFiles`).
+All ignores live in `revet-scanner.toml` and require a human `reason`. `[[dependency_ignores]]` takes `package` plus optional advisory `id` and `version` (exact version or semver range). Per-kind `exclude_paths` globs filter input files and findings; `[[secret_scanning.ignores]]` / `[[code_scanning.ignores]]` take `rule_id` and/or `path`. For Betterleaks, add a literal, case-sensitive `match_key` with both `rule_id` and `path` to limit an exception to one field. Slash-less globs match basenames at any depth. Suppressed findings stay out of SARIF and failure decisions and appear with their reason in the JSON output (`suppressedFindings`, `suppressedCount`, `excludedFiles`).
 
 Move rules from an external betterleaks config (`.betterleaks.toml` / `BETTERLEAKS_CONFIG`) into `exclude_paths` and `ignores` under `[secret_scanning]`; the scanner does not read the external file, so stale external rules have no effect after migration.
 

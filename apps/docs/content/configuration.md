@@ -117,8 +117,16 @@ exclude_paths = ["**/tests/**", "**/*.test.ts"]
 [[secret_scanning.ignores]]
 rule_id = "generic-api-key"
 path = "src/fixtures/**"
-reason = "Documented fake credential in fixtures."
+match_key = "page_token"
+reason = "Test pagination data, not an access credential."
 ```
+
+For Betterleaks, use `match_key` with a rule ID and path to limit an exception to one field.
+Use a case-sensitive field name of up to 64 letters, digits, underscores, or hyphens.
+Start the name with a letter or underscore.
+The scanner checks JSON string fields, query parameters, and HTTP headers at the reported value.
+It keeps the finding if the scanner cannot identify the field.
+Omit `match_key` to match the entire rule and path instead.
 
 ## Code scanning
 

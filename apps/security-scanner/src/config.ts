@@ -35,6 +35,7 @@ export interface DependencyIgnore {
 }
 export interface FindingIgnore {
   rule_id?: string;
+  match_key?: string;
   path?: string;
   reason: string;
 }
@@ -357,7 +358,11 @@ function parseFindingIgnores(value: unknown, label: string): FindingIgnore[] {
     throw new Error(`Invalid ${label}.ignores: expected array of tables`);
   return value.map((entry) => {
     const item = object(entry, `${label}.ignores entry`);
-    keys(item, ["rule_id", "path", "reason"], `${label}.ignores entry`);
+    keys(
+      item,
+      ["rule_id", "path", "reason", "match_key"],
+      `${label}.ignores entry`,
+    );
     const ignore: FindingIgnore = {
       reason: text(item.reason, `${label}.ignores.reason`),
     };
@@ -365,6 +370,19 @@ function parseFindingIgnores(value: unknown, label: string): FindingIgnore[] {
       ignore.rule_id = text(item.rule_id, `${label}.ignores.rule_id`);
     if (item.path !== undefined)
       ignore.path = text(item.path, `${label}.ignores.path`);
+    if (item.match_key !== undefined) {
+      const key = text(item.match_key, `${label}.ignores.match_key`);
+      if (
+        label !== "secret_scanning" ||
+        !ignore.rule_id ||
+        !ignore.path ||
+        !/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(key)
+      )
+        throw new Error(
+          "Invalid match_key: use a literal secret field name with rule_id and path",
+        );
+      ignore.match_key = key;
+    }
     if (ignore.rule_id === undefined && ignore.path === undefined)
       throw new Error(`Invalid ${label}.ignores: rule_id or path is required`);
     return ignore;
