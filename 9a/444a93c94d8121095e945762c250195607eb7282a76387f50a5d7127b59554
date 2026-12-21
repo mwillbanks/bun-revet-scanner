@@ -1,0 +1,14 @@
+feature.ts
+  h_08bd875cfccba1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a444a93c94d8121095e945762c250195607eb7282a76387f50a5d7127b59554",
+  "prompts": {},
+  "humans": {
+    "h_08bd875cfccba1": {
+      "author": "Revet Test <test@example.invalid>"
+    }
+  }
+}
