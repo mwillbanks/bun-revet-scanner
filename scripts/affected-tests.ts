@@ -17,6 +17,25 @@ export function affectedSuites(files: readonly string[]): string[] {
   return [...selected].sort();
 }
 
+// A pre-push hook can export absolute paths into the original worktree.
+// Nested Git commands must discover their fixture repositories instead.
+export function testEnvironment(source: Record<string, string | undefined>) {
+  const env: Record<string, string | undefined> = { ...source, AGENT: "1" };
+  for (const key of [
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_GRAFT_FILE",
+    "GIT_SHALLOW_FILE",
+    "GIT_PREFIX",
+  ])
+    delete env[key];
+  return env;
+}
+
 async function changedFiles(fromRef: string, toRef: string): Promise<string[]> {
   const child = Bun.spawn(
     ["git", "diff", "--name-only", "-z", fromRef + "..." + toRef, "--"],
@@ -53,7 +72,7 @@ if (import.meta.main) {
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",
-        env: { ...process.env, AGENT: "1" },
+        env: testEnvironment(process.env),
       },
     );
     process.exitCode = await child.exited;

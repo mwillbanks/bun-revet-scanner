@@ -42,6 +42,10 @@ The default policy fails the scan on malware, critical, and high findings. `--fa
 
 Exclude paths with `exclude_paths` globs and suppress specific findings with `[[secret_scanning.ignores]]` entries (`rule_id` and/or `path` glob, mandatory `reason`) in `revet-scanner.toml`. The scanner applies both in its shared scan layer for every adapter; no betterleaks configuration file is needed. Suppressed findings are listed with their reason in the JSON output and excluded from SARIF and the failure decision. See [Configuration](../configuration.md#secret-scanning).
 
+For large scans, adjust `timeout_ms` under the affected adapter.
+An incomplete scan reports the adapter and the reason in the summary and the JSON `diagnostics` array.
+A timeout includes the configured deadline. The scanner does not print the adapter error or source context.
+
 ## Output
 
 `--format sarif|json|both` (default `both`) selects the output. SARIF with the default `sarif` format goes to stdout in agents and CI (`AI_AGENT=1` / `CI=true`) and in other noninteractive runs; only in an interactive terminal it is written to `.revet/sarif/secrets-<timestamp>.sarif`. `--output <path>` forces a path and is also honored by `--format json`, which emits a single valid JSON document containing the findings and scan metadata.

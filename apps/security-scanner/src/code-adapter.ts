@@ -2,6 +2,7 @@ export type CodeSeverity =
   "malware" | "critical" | "high" | "medium" | "low" | "unknown";
 
 export interface CodeScanFinding {
+  matchKey?: string;
   tool: string;
   ruleId: string;
   severity?: CodeSeverity;
@@ -26,6 +27,7 @@ export interface CodeScanInput {
 }
 
 export interface CodeScanResult {
+  diagnostics?: string[];
   findings: CodeScanFinding[];
   sarif: unknown;
   complete: boolean;
@@ -35,6 +37,7 @@ export interface CodeScanResult {
 }
 
 export interface CodeScanContext {
+  matchKeys?: readonly string[];
   options: Record<string, unknown>;
   spawn?: (
     argv: string[],
