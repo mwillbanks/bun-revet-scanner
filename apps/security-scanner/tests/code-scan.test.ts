@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { describe, expect, jest, test } from "bun:test";
 import {
   formatOutput,
@@ -466,6 +467,12 @@ describe("scanCode", () => {
         signal: new AbortController().signal,
         spawn: async (argv) => {
           expect(argv).toContain("--match-context=-128C,+0C");
+          // Betterleaks prefixes directory findings with the requested target.
+          for (const result of results) {
+            const artifact =
+              result.locations[0]!.physicalLocation.artifactLocation;
+            artifact.uri = posix.join(argv.at(-1)!, artifact.uri);
+          }
           return {
             stdout: JSON.stringify({ version: "2.1.0", runs: [{ results }] }),
             stderr: "",

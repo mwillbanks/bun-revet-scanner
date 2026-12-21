@@ -12,6 +12,10 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Use repository-relative paths for full Betterleaks scans so the same ignore rules apply to full and changed-file scans.
+
 ## [0.7.0] - 2026-12-21
 
 ### Features
