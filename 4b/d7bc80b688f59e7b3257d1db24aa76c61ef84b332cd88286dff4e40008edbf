@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_71aae83d3ed1dd::t_c4faea055259c1 18
+apps/docs/content/configuration.md
+  s_71aae83d3ed1dd::t_c34e6083c2e474 120-121,124-130
+apps/docs/content/releases.md
+  s_71aae83d3ed1dd::t_9c483ec7dbf689 24
+apps/docs/content/scanning/secrets.md
+  s_71aae83d3ed1dd::t_5d779c49f45af3 45-48
+apps/security-scanner/skills/configure-revet/references/configuration.md
+  s_71aae83d3ed1dd::t_acb9352a84103e 21
+apps/security-scanner/src/code-adapter.ts
+  s_f9621c292e6d31::t_076f7cc6e51924 5,30,40
+apps/security-scanner/src/code-adapters/betterleaks.ts
+  s_71aae83d3ed1dd::t_786bd2028c70af 9-22,57-58,68-78
+apps/security-scanner/src/code-adapters/shared.ts
+  s_71aae83d3ed1dd::t_eaef07ddc81c29 54-55,60,96-100,111,141,148
+apps/security-scanner/src/code-scan.ts
+  s_71aae83d3ed1dd::t_6cb3de8f0f414f 32,257-260,298-299,363,375,381-382,397,410,413-418,473,506-509,514
+apps/security-scanner/src/config.ts
+  s_71aae83d3ed1dd::t_255218f1b74636 38,361-365,373-385
+apps/security-scanner/src/ignores.ts
+  s_71aae83d3ed1dd::t_21fb95869d268d 82-86
+apps/security-scanner/tests/code-scan.test.ts
+  s_71aae83d3ed1dd::t_2fd1be990d623b 1,414-509,531-564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4bd7bc80b688f59e7b3257d1db24aa76c61ef84b332cd88286dff4e40008edbf",
+  "prompts": {},
+  "sessions": {
+    "s_71aae83d3ed1dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29930-2157-7602-a528-1858341ba17a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    },
+    "s_f9621c292e6d31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299ba-62ef-7b62-9df9-eba9af6d7f6f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
