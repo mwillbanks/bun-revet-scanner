@@ -2,23 +2,26 @@
   "name": "bun-revet-scanner-workspace",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "apps/*"
   ],
   "scripts": {
+    "build:cli": "bun build --compile --aot --trim apps/security-scanner/src/cli.ts apps/security-scanner/src/worker.ts --outfile dist/bun-revet-scanner",
+    "build:library": "cd apps/security-scanner && bun build --library --target bun src/index.ts src/adapter.ts src/worker.ts",
     "format": "bun fmt --no-script .",
     "format:check": "bun fmt --no-script --check .",
     "typecheck": "bun check --no-script -p apps/security-scanner && bun check --no-script -p apps/docs && bun check --no-script -p .",
-    "lint": "oxlint --deny correctness apps scripts && bun scripts/check-unit-timing.ts",
+    "lint": "bun lint --no-script -c lint.json --deny correctness apps scripts && bun scripts/check-unit-timing.ts",
     "test:unit": "bun --config=./scripts/integration.bunfig.toml test --bail --path-ignore-patterns='**/*.integration.test.ts'",
     "test:integration": "bun --config=./scripts/integration.bunfig.toml test --bail integration.test.ts",
     "test:coverage": "bun test --bail",
     "docs:build": "bun run --cwd apps/docs build",
     "docs:lint": "vale apps/docs/content apps/security-scanner/README.md README.md CONTRIBUTING.md",
+    "build:check": "bun run build:cli && bun run build:library && bun scripts/check-builds.ts",
     "pack:check": "bun scripts/pack-check.ts",
     "skills:check": "bun run intent maintainer validate apps/security-scanner/skills --check",
-    "verify": "bun run format:check && bun run typecheck && bun run lint && bun scripts/release-notes.ts check && bun run skills:check && bun run test:coverage && bun run pack:check"
+    "verify": "bun run format:check && bun run typecheck && bun run lint && bun scripts/release-notes.ts check && bun run skills:check && bun run test:coverage && bun run pack:check && bun run build:check"
   },
   "overrides": {
     "css-select": "7.0.0"
@@ -34,9 +37,9 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@tanstack/intent": "0.5.7",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
+    "@types/semver": "7.8.0",
     "@mwillbanks/bun-revet-scanner": "workspace:*",
-    "oxlint": "1.97.0",
-    "release-please": "17.12.0"
+    "release-please": "17.13.1"
   }
 }

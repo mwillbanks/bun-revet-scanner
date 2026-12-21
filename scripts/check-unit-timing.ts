@@ -7,7 +7,7 @@ const directory = await mkdtemp(join(tmpdir(), "revet-lint-proof-"));
 try {
   const pluginPath = new URL("./unit-timing-rule.mjs", import.meta.url)
     .pathname;
-  const config = join(directory, ".oxlintrc.json");
+  const config = join(directory, "lint.json");
   await Bun.write(
     config,
     JSON.stringify({
@@ -45,7 +45,9 @@ try {
     );
     const result = Bun.spawnSync(
       [
-        join(import.meta.dir, "../node_modules/.bin/oxlint"),
+        process.execPath,
+        "lint",
+        "--no-script",
         "-c",
         config,
         "--format",

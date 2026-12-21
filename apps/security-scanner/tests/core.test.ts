@@ -90,6 +90,30 @@ function harness(
   };
 }
 describe("coverage and policy", () => {
+  test("npm and Bun audit cannot establish two independent votes", async () => {
+    const h = harness(async (request) => ({
+      findings: [],
+      complete: ["npm", "bun-audit"].includes(request.provider),
+    }));
+    const config = parseConfig({
+      fail_mode: "closed",
+      adapters: { "bun-audit": { enabled: true } },
+      policy: { mode: "quorum", quorum_min: 2 },
+    });
+    expect(await scanPackages([pkg], config, h.options)).toMatchObject([
+      { level: "fatal" },
+    ]);
+    expect(() =>
+      parseConfig({
+        adapters: {
+          socket: { enabled: false },
+          osv: { enabled: false },
+          "bun-audit": { enabled: true },
+        },
+        policy: { mode: "quorum", quorum_min: 2 },
+      }),
+    ).toThrow("Impossible quorum");
+  });
   test("fallback runs both adapters concurrently and accepts one complete result", async () => {
     const osv = Promise.withResolvers<BatchResult>();
     const npmStarted = Promise.withResolvers<void>();

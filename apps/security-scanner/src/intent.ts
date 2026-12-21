@@ -1,3 +1,4 @@
+import { bunExecutable } from "./bun-executable.ts";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -122,10 +123,11 @@ export async function installIntent(
   directory: string,
   spawn: Spawn = Bun.spawn,
 ): Promise<void> {
-  const status = await spawn(
-    [process.execPath, "install", "--ignore-scripts"],
-    { cwd: directory, stdout: "inherit", stderr: "inherit" },
-  ).exited;
+  const status = await spawn([bunExecutable(), "install", "--ignore-scripts"], {
+    cwd: directory,
+    stdout: "inherit",
+    stderr: "inherit",
+  }).exited;
   if (status !== 0 || !(await isIntentInstalled(directory)))
     throw new Error(
       "Could not install TanStack Intent. Check the Bun install output and run init again.",
@@ -159,7 +161,7 @@ export async function runIntent(
     throw new Error(
       "Run init and opt in to install TanStack Intent for this project.",
     );
-  return spawn([process.execPath, intentCli(directory), ...args], {
+  return spawn([bunExecutable(), intentCli(directory), ...args], {
     cwd,
     stdout: "inherit",
     stderr: "inherit",

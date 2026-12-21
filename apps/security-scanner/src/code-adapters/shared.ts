@@ -1,3 +1,4 @@
+import { bunExecutable } from "../bun-executable.ts";
 import { binaryPath } from "../binaries.ts";
 import {
   normalizeSeverity,
@@ -26,7 +27,7 @@ function defaultSpawnFor(
     const binary = resolveBinary(tool);
     const resolved =
       tool === "codex-security" && binary === binaryPath(tool)
-        ? [process.execPath, binary, ...argv.slice(1)]
+        ? [bunExecutable(), binary, ...argv.slice(1)]
         : [binary, ...argv.slice(1)];
     const proc = Bun.spawn(resolved, {
       ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),

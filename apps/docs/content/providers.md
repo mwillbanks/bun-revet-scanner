@@ -21,6 +21,14 @@ OSV batch queries return advisory IDs. Bun Revet Scanner follows pagination and 
 
 Bun Revet Scanner submits public package versions to npm's Bulk Advisory endpoint. It tests returned affected ranges against the exact submitted versions with Bun's semver implementation.
 
+## Bun audit
+
+Enable this optional provider with `[adapters.bun-audit]` and `enabled = true`. For example, select OSV and Bun audit with `init --yes --adapters osv,bun-audit --policy any`.
+
+The worker runs `bun audit --json` against a temporary lockfile containing only the verified package versions in its batch. It does not install dependencies, change your lockfile, or apply fixes.
+The standalone CLI requires Bun 1.5 on PATH for this provider. Missing Bun or invalid output counts as unavailable coverage.
+Bun audit and npm use the same advisory source. Together they count as one source for quorum.
+
 ## Network requirements
 
 All scanner API requests require TLS 1.3, certificate validation, and hostname validation. Redirects and plaintext API requests are rejected. Socket transport guards apply only in its worker.

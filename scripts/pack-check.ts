@@ -139,6 +139,7 @@ async function qualify(directory: string, archive: string) {
       socket: { enabled: false },
       osv: { enabled: true },
       npm: { enabled: true },
+      "bun-audit": { enabled: false },
     },
     secret_scanning: {
       adapters: {

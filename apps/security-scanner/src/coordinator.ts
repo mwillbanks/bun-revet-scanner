@@ -8,6 +8,7 @@ import type {
 import { openCache, type ScanCache } from "./cache.ts";
 import {
   enabledProviders,
+  sourceCount,
   SECRET_SERVICE,
   type ProviderConfig,
   type ScannerConfig,
@@ -158,7 +159,12 @@ export function findingsToAdvisories(
   });
 }
 function providerConfig(config: ScannerConfig, name: string): ProviderConfig {
-  if (name === "socket" || name === "osv" || name === "npm")
+  if (
+    name === "socket" ||
+    name === "osv" ||
+    name === "npm" ||
+    name === "bun-audit"
+  )
     return config.adapters[name];
   return config.adapters.custom.find((item) => item.name === name)!;
 }
@@ -382,17 +388,17 @@ export async function scanPackages(
         stage = config.policy.tree.find((item) => item.id === next);
       }
     } else if (packages.length) {
+      const providers = enabledProviders(config);
       const results = await Promise.all(
-        enabledProviders(config).map((name) =>
-          runProvider(name, deadline - clock.now()),
-        ),
+        providers.map((name) => runProvider(name, deadline - clock.now())),
       );
       const count = results.filter(Boolean).length;
       satisfied =
         config.policy.mode === "all-required"
           ? count === results.length
           : config.policy.mode === "quorum"
-            ? count >= config.policy.quorum_min
+            ? sourceCount(providers.filter((_, i) => results[i])) >=
+              config.policy.quorum_min
             : count > 0;
     }
     satisfied =

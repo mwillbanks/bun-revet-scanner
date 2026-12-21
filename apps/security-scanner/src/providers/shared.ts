@@ -19,7 +19,12 @@ export async function json(
     await response.body?.cancel();
     throw new Error("Provider rejected request");
   }
-  const reader = response.body?.getReader();
+  return readJson(response.body);
+}
+export async function readJson(
+  body: ReadableStream<Uint8Array> | null,
+): Promise<unknown> {
+  const reader = body?.getReader();
   if (!reader) throw new Error("Provider returned no body");
   const chunks: Uint8Array[] = [];
   let length = 0;

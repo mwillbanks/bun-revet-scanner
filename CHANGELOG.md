@@ -8,6 +8,8 @@ than the entries below.
 
 ### Features
 
+- Use Bun 1.5 for native CLI and library builds, linting, and optional dependency audits.
+
 - Scan changed code in each outgoing commit with `--kind code --commits`, including changes removed before the final revision.
 
 - Rebuild the documentation with Bun-native React and Fumadocs, optimize page metadata, add noninteractive setup, and enforce shared hk, Vale, and scanner checks with a seven-day package release age.

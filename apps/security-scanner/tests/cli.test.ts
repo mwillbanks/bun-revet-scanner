@@ -85,7 +85,7 @@ describe("init", () => {
         [
           "init",
           "--dry-run",
-          "--adapters=osv,npm",
+          "--adapters=osv,bun-audit",
           "--secret-adapters=betterleaks",
         ],
         root,
@@ -100,7 +100,7 @@ describe("init", () => {
         [
           "init",
           "--yes",
-          "--adapters=osv,npm",
+          "--adapters=osv,bun-audit",
           "--policy=quorum",
           "--quorum=2",
           "--secret-adapters=betterleaks",
@@ -115,7 +115,8 @@ describe("init", () => {
       adapters: {
         socket: { enabled: false },
         osv: { enabled: true },
-        npm: { enabled: true },
+        npm: { enabled: false },
+        "bun-audit": { enabled: true },
       },
       secret_scanning: { adapters: { betterleaks: { enabled: true } } },
       code_scanning: { adapters: { opengrep: { enabled: true } } },

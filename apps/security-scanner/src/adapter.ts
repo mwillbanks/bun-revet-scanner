@@ -47,6 +47,7 @@ export interface WorkerRequest {
   plugin?: { module: string; options: Record<string, unknown> };
   socketToken?: string;
 }
+export type WorkerMessage = WorkerRequest | { cancel: number };
 export interface WorkerResult {
   id: number;
   result: BatchResult;

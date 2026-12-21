@@ -5,7 +5,7 @@ description: "Install Bun Revet Scanner, configure dependency providers and scan
 
 # Install the scanner
 
-Use Bun 1.4.5 or newer.
+Use Bun 1.5.0 or newer.
 
 ## 1. Add the package
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Use Bun 1.4.5. Run `bun ci` to install the locked dependencies. Run `bun run format` and
+Use Bun 1.5.0. Run `bun ci` to install the locked dependencies. Run `bun run format` and
 `bun run verify` before requesting review. For agent diagnostics, run
 `AGENT=1 bun check --no-script -p apps/security-scanner` or replace the project with `apps/docs`.
 
@@ -48,3 +48,8 @@ release and tag. Run Release with `qualify_only` to obtain the tested archive. I
 does not yet exist, an authenticated maintainer must publish that archive once using npm's first
 publication flow. Then add the trusted publisher and rerun Release. The workflow verifies that
 the existing package matches the archive before publishing the immutable GitHub release.
+
+## Bun 1.5 builds
+
+Run `bun run build:cli` for the experimental AOT and trimmed executable in `dist/bun-revet-scanner`.
+Run `bun run build:library` for JavaScript and declarations in `apps/security-scanner/dist`.
