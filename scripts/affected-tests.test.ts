@@ -1,5 +1,23 @@
 import { expect, test } from "bun:test";
-import { affectedSuites } from "./affected-tests.ts";
+import { affectedSuites, testEnvironment } from "./affected-tests.ts";
+
+test("isolate Git fixtures from the pushing worktree", () => {
+  const hook = {
+    GIT_DIR: "/checkout/.git/worktrees/topic",
+    GIT_COMMON_DIR: "/checkout/.git",
+    GIT_WORK_TREE: "/topic",
+    GIT_INDEX_FILE: "/topic/index",
+    GIT_OBJECT_DIRECTORY: "/checkout/.git/objects",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    PATH: "/bin",
+  };
+  expect(testEnvironment(hook)).toEqual({
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    PATH: "/bin",
+    AGENT: "1",
+  });
+  expect(hook.GIT_DIR).toBe("/checkout/.git/worktrees/topic");
+});
 
 test("selects only affected package suites", () => {
   expect(affectedSuites(["apps/docs/content/setup.md"])).toEqual([
