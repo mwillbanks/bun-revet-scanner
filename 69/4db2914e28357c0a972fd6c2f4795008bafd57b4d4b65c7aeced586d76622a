@@ -1,0 +1,24 @@
+scripts/affected-tests.test.ts
+  s_03d266261204f7::t_d578a87d569745 2-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "694db2914e28357c0a972fd6c2f4795008bafd57b4d4b65c7aeced586d76622a",
+  "prompts": {},
+  "humans": {
+    "h_08bd875cfccba1": {
+      "author": "Revet Test <test@example.invalid>"
+    }
+  },
+  "sessions": {
+    "s_03d266261204f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29975-5537-79f1-8748-e6aeeb5aee66",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
