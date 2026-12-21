@@ -6,6 +6,8 @@ than the entries below.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
 ### Features
 
 - Use Bun 1.5 for native CLI and library builds, linting, and optional dependency audits.
