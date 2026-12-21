@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_793ea6077773d6::t_5b32e0ecc663f5 9-12
+apps/docs/content/releases.md
+  s_793ea6077773d6::t_c29dda42f1b8f9 15-18
+apps/security-scanner/src/code-adapters/betterleaks.ts
+  s_793ea6077773d6::t_6d10a22e4c3a74 37-38
+apps/security-scanner/tests/code-scan.test.ts
+  s_793ea6077773d6::t_5f59cb24e65679 1,470-475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c4820b75e0b47af9fecf17a171aa430f7ca1dc7400d79af5955d99e1825b27f",
+  "prompts": {},
+  "sessions": {
+    "s_793ea6077773d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2997a-34da-7fa3-8fba-2d76ceba938f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
