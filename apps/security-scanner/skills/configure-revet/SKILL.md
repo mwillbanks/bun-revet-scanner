@@ -10,7 +10,7 @@ metadata:
 
 Use this skill when setting up or changing scanner configuration. For failed installs, load the separate troubleshooting skill instead.
 
-1. Use Bun 1.4.5 and inspect `bunfig.toml`, `revet-scanner.toml`, and the root `package.json`.
+1. Use Bun 1.5.0 and inspect `bunfig.toml`, `revet-scanner.toml`, and the root `package.json`.
 2. Run `bun run bun-revet-scanner init --dry-run` before changing an existing installation. Select adapters and a policy with interactive `init`. Never store token values in project files.
 3. Choose between fail-open and fail-closed based on the project's coverage requirements. Do not change the policy to bypass a known advisory.
 4. Verify with a full `bun install`; a targeted add or update does not necessarily cover the entire installation set.

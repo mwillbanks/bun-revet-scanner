@@ -3,6 +3,10 @@ import "hk:/Builtins.pkl"
 
 steps {
   ["bun-fmt"] = Builtins.bun_fmt
+  ["bun-lint"] {
+    glob = List("*.ts", "*.tsx", "*.js", "*.mjs")
+    check = "bun lint --no-script -c lint.json --deny correctness {{files}}"
+  }
   ["bun-check"] = Builtins.bun_check
   ["vale"] {
     glob = List("*.md", "*.mdx")
@@ -20,6 +24,7 @@ hooks {
   }
   ["pre-commit"] {
     steps {
+      ["bun-lint"] = module.steps["bun-lint"]
       ["secrets"] {
         check = "bun apps/security-scanner/src/cli.ts scan --kind secrets --staged --download-binaries --format sarif --output .revet/sarif/secrets-pre-commit.sarif"
       }

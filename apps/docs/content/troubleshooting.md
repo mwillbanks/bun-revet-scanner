@@ -7,7 +7,7 @@ description: "Fix scanner setup, missing binaries, provider failures, and depend
 
 ## The hook does not load
 
-Confirm Bun 1.4.5, the installed `@mwillbanks/bun-revet-scanner` dependency, and the `[install.security]` entry. Run the initializer with `--dry-run` to inspect setup without changing files.
+Confirm Bun 1.5.0, the installed `@mwillbanks/bun-revet-scanner` dependency, and the `[install.security]` entry. Run the initializer with `--dry-run` to inspect setup without changing files.
 
 ## `init` fails in a script or CI
 

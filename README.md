@@ -17,7 +17,7 @@ Dependency scanning runs at Bun install time: by default Socket scans first, and
 
 ## Install
 
-Use Bun 1.4.5. Add the package, then preview and apply the project configuration:
+Use Bun 1.5.0. Add the package, then preview and apply the project configuration:
 
 ```sh
 bun add -d @mwillbanks/bun-revet-scanner
@@ -28,7 +28,7 @@ bun install
 
 For noninteractive setup, use `init --yes --adapters socket,osv,npm --policy fallback-tree --secret-adapters betterleaks --code-adapters opengrep`; `--dry-run` previews the same choices. See the [setup guide](https://mwillbanks.github.io/bun-revet-scanner/setup/) and [hook-manager recipes](https://mwillbanks.github.io/bun-revet-scanner/hooks/).
 
-Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`) and policy, whether to configure secret scanning ("Configure secret scanning?") and code scanning ("Configure code scanning?")—separately, with a built-in adapter selection for each—plus opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. The command saves your selections in `revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]` in `bunfig.toml`. It does not install the scanner package or replace an existing scanner. Skills use exact allowlist entries and respect existing exclusions; setup installs Intent as a development dependency only after you opt into skills and confirm.
+Interactive setup asks for the dependency adapters (`socket`, `osv`, `npm`, `bun-audit`) and policy, whether to configure secret scanning ("Configure secret scanning?") and code scanning ("Configure code scanning?")—separately, with a built-in adapter selection for each—plus opt-in HTTPS OTLP telemetry and versioned TanStack Intent skills. The command saves your selections in `revet-scanner.toml` without replacing unrelated settings, then configures `[install.security]` in `bunfig.toml`. It does not install the scanner package or replace an existing scanner. Skills use exact allowlist entries and respect existing exclusions; setup installs Intent as a development dependency only after you opt into skills and confirm.
 
 ## Scan secrets and code
 

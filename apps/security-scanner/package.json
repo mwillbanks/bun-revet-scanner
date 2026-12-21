@@ -30,7 +30,7 @@
     "directory": "apps/security-scanner"
   },
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
   "bin": {
     "bun-revet-scanner": "./src/cli.ts"
@@ -49,6 +49,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@socketsecurity/bun-security-scanner": "1.1.3"
+    "@socketsecurity/bun-security-scanner": "1.1.3",
+    "semver": "7.8.6"
   }
 }

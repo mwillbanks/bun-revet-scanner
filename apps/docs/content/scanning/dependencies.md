@@ -47,3 +47,8 @@ This reads `bun.lock` in the project root. `--changed`, `--files`, and `--staged
 ## GitHub Action
 
 The composite action accepts `kind: deps` (see [Secret scanning](secrets.md#github-action) for the shared inputs).
+
+## Bun audit adapter
+
+Select `bun-audit` with `init --yes --adapters bun-audit --policy any` to use Bun's native advisory check for install and lockfile scans.
+Revet applies its normal policy to the results. See [Dependency providers](../providers.md) for details.

@@ -1,4 +1,9 @@
-import type { BatchResult, WorkerRequest, WorkerResponse } from "./adapter.ts";
+import type {
+  BatchResult,
+  WorkerMessage,
+  WorkerRequest,
+  WorkerResponse,
+} from "./adapter.ts";
 export interface BatchRunner {
   run(
     request: Omit<WorkerRequest, "id">,
@@ -16,13 +21,28 @@ interface Job {
 export interface WorkerHandle {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
-  postMessage(value: WorkerRequest): void;
+  postMessage(value: WorkerMessage): void;
   terminate(): void;
   addEventListener?(type: "close", listener: () => void): void;
 }
 interface Slot {
   worker: WorkerHandle;
   job?: Job;
+}
+function stopWorker({ worker, job }: Slot): void {
+  // Allow audit to reap its child and remove the temporary lockfile before exit.
+  if (job?.request.provider === "bun-audit") {
+    const terminate = () => worker.terminate();
+    worker.onmessage = terminate;
+    worker.onerror = terminate;
+    try {
+      worker.postMessage({ cancel: job.request.id });
+      return;
+    } catch {
+      // The worker may already have exited.
+    }
+  }
+  worker.terminate();
 }
 export class WorkerRunner implements BatchRunner {
   private slots: Slot[] = [];
@@ -32,7 +52,12 @@ export class WorkerRunner implements BatchRunner {
   constructor(
     private readonly limit = 4,
     private readonly createWorker: () => WorkerHandle = () =>
-      new Worker(new URL("./worker.ts", import.meta.url).href),
+      new Worker(
+        new URL(
+          import.meta.url.endsWith(".js") ? "./worker.js" : "./worker.ts",
+          import.meta.url,
+        ).href,
+      ),
   ) {}
   run(
     request: Omit<WorkerRequest, "id">,
@@ -52,7 +77,7 @@ export class WorkerRunner implements BatchRunner {
           const slot = this.slots.find((item) => item.job === job);
           if (slot) {
             this.slots.splice(this.slots.indexOf(slot), 1);
-            slot.worker.terminate();
+            stopWorker(slot);
           }
           signal.removeEventListener("abort", job.abort);
           reject(new Error("Scan cancelled"));
@@ -130,7 +155,7 @@ export class WorkerRunner implements BatchRunner {
       job.reject(new Error("Scan cancelled"));
     }
     for (const slot of this.slots.splice(0)) {
-      slot.worker.terminate();
+      stopWorker(slot);
       if (slot.job) {
         slot.job.signal.removeEventListener("abort", slot.job.abort);
         slot.job.reject(new Error("Scan cancelled"));

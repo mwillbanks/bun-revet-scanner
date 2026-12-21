@@ -406,3 +406,16 @@ test("per-kind sections resolve custom module paths against the project root", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Bun audit is opt-in and can be the only dependency provider", () => {
+  const config = parseConfig({
+    adapters: {
+      socket: { enabled: false },
+      osv: { enabled: false },
+      npm: { enabled: false },
+      "bun-audit": { enabled: true },
+    },
+  });
+  expect(enabledProviders(config)).toEqual(["bun-audit"]);
+  expect(config.policy.tree[0]?.adapters).toEqual(["bun-audit"]);
+});

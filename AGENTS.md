@@ -1,6 +1,6 @@
 # Repository instructions
 
-Use Bun 1.4.5. Keep the runtime Bun-native. Run `bun ci`, `bun run format`, and `bun run verify`.
+Use Bun 1.5.0. Keep the runtime Bun-native. Run `bun ci`, `bun run format`, and `bun run verify`.
 For focused diagnostics use `AGENT=1 bun check --no-script -p apps/security-scanner` or the docs project.
 
 The installer hook composes config, policy, cache, and worker execution. Provider code runs in workers and

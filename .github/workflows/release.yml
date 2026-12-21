@@ -34,7 +34,7 @@ jobs:
         run: |
           releases="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq length)"
           printf 'bootstrapped=%s\n' "$releases" >> "$GITHUB_OUTPUT"
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         if: steps.candidate.outputs.bootstrapped == '1'
         id: release
         with:
@@ -50,7 +50,7 @@ jobs:
           steps.candidate.outputs.bootstrapped == '1' &&
           steps.release.outputs['apps/security-scanner--release_created'] != 'true'
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - run: bun ci --ignore-scripts
         if: >-
           steps.candidate.outputs.bootstrapped == '1' &&
@@ -89,7 +89,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - name: Verify tag and render reviewed notes
         run: |
           test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
@@ -120,7 +120,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: qualified-release
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           registry-url: https://registry.npmjs.org

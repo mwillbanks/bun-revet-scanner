@@ -93,6 +93,7 @@ export interface ScannerConfig {
     socket: ProviderConfig;
     osv: ProviderConfig;
     npm: ProviderConfig;
+    "bun-audit": ProviderConfig;
     custom: CustomProviderConfig[];
   };
   telemetry: {
@@ -107,7 +108,7 @@ export interface ScannerConfig {
   code_scanning: CodeScanningConfig;
 }
 export const SECRET_SERVICE = "bun-revet-scanner";
-export const BUILTIN_PROVIDERS = ["socket", "osv", "npm"] as const;
+export const BUILTIN_PROVIDERS = ["socket", "osv", "npm", "bun-audit"] as const;
 
 // Provider and global deadlines cap at ten minutes: enough for a
 // ~1000-package lockfile scan, bounded enough to fail a stuck run.
@@ -157,6 +158,12 @@ export const DEFAULT_CONFIG: ScannerConfig = {
     socket: { enabled: true, timeout_ms: 2500, batch_size: 50, retries: 1 },
     osv: { enabled: true, timeout_ms: 3000, batch_size: 100, retries: 0 },
     npm: { enabled: true, timeout_ms: 3000, batch_size: 100, retries: 0 },
+    "bun-audit": {
+      enabled: false,
+      timeout_ms: 3000,
+      batch_size: 100,
+      retries: 0,
+    },
     custom: [],
   },
   telemetry: {
@@ -694,7 +701,7 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
     "policy",
   );
   const a = object(raw.adapters, "adapters");
-  keys(a, ["socket", "osv", "npm", "custom"], "adapters");
+  keys(a, ["socket", "osv", "npm", "bun-audit", "custom"], "adapters");
   const t = object(raw.telemetry, "telemetry");
   keys(
     t,
@@ -774,6 +781,7 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
       socket: provider(a.socket),
       osv: provider(a.osv),
       npm: provider(a.npm),
+      "bun-audit": provider(a["bun-audit"]),
       custom,
     },
     telemetry: {
@@ -835,6 +843,11 @@ export function parseConfig(input: unknown = {}): ScannerConfig {
   validatePolicy(config);
   return config;
 }
+// Bun audit queries the npm advisory source, not an independent quorum vote.
+export function sourceCount(names: string[]): number {
+  return new Set(names.map((name) => (name === "bun-audit" ? "npm" : name)))
+    .size;
+}
 export function enabledProviders(config: ScannerConfig): string[] {
   return [
     ...BUILTIN_PROVIDERS.filter((name) => config.adapters[name].enabled),
@@ -847,14 +860,16 @@ export function validatePolicy(config: ScannerConfig): void {
   const names = enabledProviders(config);
   const customNames = config.adapters.custom.map((item) => item.name);
   if (
-    customNames.some((name) => ["socket", "osv", "npm"].includes(name)) ||
+    customNames.some((name) =>
+      ["socket", "osv", "npm", "bun-audit"].includes(name),
+    ) ||
     new Set(customNames).size !== customNames.length
   )
     throw new Error("Duplicate adapter name");
   if (!names.length) throw new Error("Enable at least one adapter");
   if (
     config.policy.mode === "quorum" &&
-    config.policy.quorum_min > names.length
+    config.policy.quorum_min > sourceCount(names)
   )
     throw new Error("Impossible quorum");
   if (config.policy.mode !== "fallback-tree") return;

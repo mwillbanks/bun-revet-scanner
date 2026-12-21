@@ -237,7 +237,7 @@ function setScannerValues(
 export function prepareInit(
   root: string,
   selection: Selection = {
-    adapters: BUILTIN_PROVIDERS,
+    adapters: enabledProviders(DEFAULT_CONFIG),
     mode: "fallback-tree",
     quorum: DEFAULT_CONFIG.policy.quorum_min,
   },
@@ -411,7 +411,7 @@ async function chooseSetup(
   const adapters = terminal
     ? (
         await terminal.question(
-          `Enabled adapters: socket, osv, npm (comma-separated) [${defaults.join(",")}]: `,
+          `Enabled adapters: socket, osv, npm, bun-audit (comma-separated) [${defaults.join(",")}]: `,
         )
       ).trim()
     : "";
@@ -421,7 +421,9 @@ async function chooseSetup(
   if (
     chosen.some((name) => !BUILTIN_PROVIDERS.some((option) => option === name))
   )
-    throw new Error("Choose adapter names from socket, osv, and npm.");
+    throw new Error(
+      "Choose adapter names from socket, osv, npm, and bun-audit.",
+    );
 
   const mode = terminal
     ? (
@@ -646,7 +648,7 @@ export async function main(
       selection.adapters = names(
         values.adapters,
         BUILTIN_PROVIDERS,
-        "Choose adapter names from socket, osv, and npm.",
+        "Choose adapter names from socket, osv, npm, and bun-audit.",
       );
       if (!selection.adapters.length)
         throw new Error("Choose at least one dependency adapter.");

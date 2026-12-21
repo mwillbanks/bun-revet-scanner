@@ -36,7 +36,7 @@ test("registered worker replies to a complete message", async () => {
   expect(result).toEqual({ id: 1, result: { findings: [], complete: true } });
 });
 test("worker selects builtins and validates plugin modules", async () => {
-  for (const provider of ["socket", "osv", "npm"])
+  for (const provider of ["socket", "osv", "npm", "bun-audit"])
     expect(typeof (await loadAdapter({ ...request, provider })).scan).toBe(
       "function",
     );
