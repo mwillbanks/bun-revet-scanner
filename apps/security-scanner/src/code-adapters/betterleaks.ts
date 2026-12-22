@@ -34,7 +34,8 @@ export const betterleaks: CodeScanAdapter = {
     signal: AbortSignal,
   ): Promise<CodeScanResult> {
     const spawn = ctxSpawn(context, "betterleaks");
-    const targets = input.files?.length ? input.files : [input.repoRoot];
+    // The process runs from repoRoot. An absolute target produces absolute SARIF paths.
+    const targets = input.files?.length ? input.files : ["."];
     const argv = input.commitRange
       ? [
           "betterleaks",
