@@ -1,0 +1,23 @@
+apps/docs/content/releases.md
+  s_3c570af6508370::t_11328a87ee789b 17
+action.yml
+  s_3c570af6508370::t_11328a87ee789b 61,65
+CHANGELOG.md
+  s_3c570af6508370::t_5e6c965a9d6fff 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21afe1631de3dfed28fe60c9ce8b6b36b18cca0035fd9b6cf2f8508524945282",
+  "prompts": {},
+  "sessions": {
+    "s_3c570af6508370": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a0e9-5bc4-7b93-8361-1a2c86f08681",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Mike Willbanks <me@mike.engineer>"
+    }
+  }
+}
