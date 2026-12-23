@@ -62,7 +62,7 @@ runs:
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version: "1.5.0"
-        no-cache: ${{ !contains(fromJSON('["push","pull_request","workflow_dispatch","repository_dispatch","delete","registry_package","page_build","schedule"]'), github.event_name) }}
+        no-cache: true
 
     # Installed mode uses the caller's checkout and dependencies as-is.
     # Only bundled mode installs dependencies, from the action path.
