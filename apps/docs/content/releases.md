@@ -14,7 +14,7 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ### Bug fixes
 
-- Reuse the caller's Bun in installed-scanner mode and disable bundled Bun caching for low-trust workflow triggers.
+- Reuse the caller's Bun in installed-scanner mode and disable bundled Bun binary caching on every workflow trigger.
 - Use repository-relative paths for full Betterleaks scans so the same ignore rules apply to full and changed-file scans.
 
 ## [0.7.0] - 2026-12-21
