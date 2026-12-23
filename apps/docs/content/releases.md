@@ -12,6 +12,8 @@ expands the unreleased entries with the detail needed to plan an upgrade. A push
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-23
+
 ### Bug fixes
 
 - Reuse the caller's Bun in installed-scanner mode and disable bundled Bun binary caching on every workflow trigger.
